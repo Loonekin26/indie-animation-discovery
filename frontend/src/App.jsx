@@ -1,25 +1,47 @@
-import { useState } from "react"
-import videos from "./videos"
+import { useEffect, useState } from "react"
 import "./App.css"
 
 function App() {
-	const [category, setCategory] = useState("all")
-	const [searchText, setSearchText] = useState("")
-	const [lastVideoId, setLastVideoId] = useState(null)
+  const [videos, setVideos] = useState([])
+  const [category, setCategory] = useState("all")
+  const [searchText, setSearchText] = useState("")
+  const [lastVideoId, setLastVideoId] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-	const filteredVideos = videos.filter((video) => {
-		const matchesCategory =
-			category === "all" || video.category === category
+  useEffect(() => {
+    fetch("http://localhost:5000/api/videos")
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to load videos.")
+        }
 
-		const search = searchText.toLowerCase()
+        return response.json()
+      })
+      .then((data) => {
+        setVideos(data)
+        setLoading(false)
+      })
+      .catch((error) => {
+        console.error(error)
+        setError("Unable to connect to the backend.")
+        setLoading(false)
+      })
+  }, [])
 
-		const matchesSearch =
-			video.title.toLowerCase().includes(search) ||
-			video.creator.toLowerCase().includes(search) ||
-			video.category.toLowerCase().includes(search)
+  const filteredVideos = videos.filter((video) => {
+    const matchesCategory =
+      category === "all" || video.category === category
 
-		return matchesCategory && matchesSearch
-	})
+    const search = searchText.toLowerCase()
+
+    const matchesSearch =
+      video.title.toLowerCase().includes(search) ||
+      video.creator.toLowerCase().includes(search) ||
+      video.category.toLowerCase().includes(search)
+
+    return matchesCategory && matchesSearch
+  })
 
   const randomVideo = () => {
     if (filteredVideos.length === 0) {
@@ -44,6 +66,31 @@ function App() {
     setLastVideoId(selectedVideo.id)
 
     window.location.href = selectedVideo.url
+  }
+
+  if (loading) {
+    return (
+      <div className="app">
+        <main className="main-content">
+          <h1>Indie Animation Discovery</h1>
+          <p>Loading videos...</p>
+        </main>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="app">
+        <main className="main-content">
+          <h1>Indie Animation Discovery</h1>
+          <p>{error}</p>
+          <p>
+            Make sure the backend server is running on port 5000.
+          </p>
+        </main>
+      </div>
+    )
   }
 
   return (
@@ -124,7 +171,6 @@ function App() {
           {filteredVideos.length === 0 ? (
             <div className="no-results">
               <h3>No videos found</h3>
-
               <p>
                 Try another search or category.
               </p>
@@ -136,9 +182,12 @@ function App() {
                   className="video-card"
                   key={video.id}
                 >
-                  <div className="video-placeholder">
-                    <span>INDIE ANIMATION</span>
-                  </div>
+                  <div className="video-image">
+					<img
+						src={`/images/${video.image}`}
+						alt={video.title}
+					/>
+				  </div>
 
                   <div className="video-info">
                     <h3>{video.title}</h3>

@@ -2,7 +2,7 @@ const videos = [
   {
     id: 1,
     title: "HELLUVA BOSS - MISSION: ZERO",
-	creator: "Vivziepop",
+	creator: "VivziePop",
     category: "comedy",
     url: "https://www.youtube.com/watch?v=Pu12or7uOHE"
   },
@@ -44,38 +44,42 @@ const videos = [
   {
     id: 7,
     title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
-	creator: "Vivziepop",
+	creator: "VivziePop",
     category: "comedy",
     url: "https://www.youtube.com/watch?v=el_PChGfJN8"
   },
   {
     id: 8,
     title: "HELLUVA BOSS - Loo Loo Land // S1: Episode 2",
-	creator: "Vivziepop",
+	creator: "VivziePop",
     category: "comedy",
     url: "https://www.youtube.com/watch?v=kpnwRg268FQ",
   }
   /*{
     id: 9,
-    title: "Indie Animation Example 6",
+    title: "HELLUVA BOSS - ",
+    creator: "Vivziepop",
     category: "comedy",
     url: "https://www.youtube.com/"
   },
   {
     id: 10,
-    title: "Indie Animation Example 6",
+    title: "HELLUVA BOSS - ",
+    creator: "Vivziepop",
     category: "comedy",
     url: "https://www.youtube.com/"
   },
   {
     id: 11,
     title: "Indie Animation Example 6",
+    creator: "Vivziepop",
     category: "comedy",
     url: "https://www.youtube.com/"
   },
   {
     id: 12,
     title: "Indie Animation Example 6",
+    creator: "Vivziepop",
     category: "comedy",
     url: "https://www.youtube.com/"
   }*/
