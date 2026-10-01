@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react"
+import {useEffect, useState} from "react"
+import Register from "./Register"
+import Login from "./Login"
 import "./App.css"
 
 function App() {
@@ -6,9 +8,21 @@ function App() {
   const [category, setCategory] = useState("all")
   const [searchText, setSearchText] = useState("")
   const [lastVideoId, setLastVideoId] = useState(null)
+
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
+  // Account state
+  const [accountPage, setAccountPage] = useState(null)
+  const [currentUser, setCurrentUser] = useState(() => {
+  const savedUser = localStorage.getItem("user")
+
+  return savedUser
+    ? JSON.parse(savedUser)
+    : null
+})
+
+  // Get videos from the backend database
   useEffect(() => {
     fetch("http://localhost:5000/api/videos")
       .then((response) => {
@@ -29,6 +43,7 @@ function App() {
       })
   }, [])
 
+  // Filter videos by category and search
   const filteredVideos = videos.filter((video) => {
     const matchesCategory =
       category === "all" || video.category === category
@@ -43,6 +58,7 @@ function App() {
     return matchesCategory && matchesSearch
   })
 
+  // Select a random video without immediately repeating the previous video
   const randomVideo = () => {
     if (filteredVideos.length === 0) {
       alert("No videos match your search.")
@@ -65,9 +81,35 @@ function App() {
 
     setLastVideoId(selectedVideo.id)
 
+    // Redirect to YouTube
     window.location.href = selectedVideo.url
   }
 
+  // Show registration page
+  if (accountPage === "register") {
+    return (
+      <Register
+        onSwitchToLogin={() => setAccountPage("login")}
+      />
+    )
+  }
+
+  // Show login page
+  if (accountPage === "login") {
+    return (
+      <Login
+        onLogin={(user) => {
+          setCurrentUser(user)
+          setAccountPage(null)
+        }}
+        onSwitchToRegister={() =>
+          setAccountPage("register")
+        }
+      />
+    )
+  }
+
+  // Loading screen
   if (loading) {
     return (
       <div className="app">
@@ -79,6 +121,7 @@ function App() {
     )
   }
 
+  // Backend error screen
   if (error) {
     return (
       <div className="app">
@@ -97,19 +140,64 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-content">
-          <h1>Indie Animation Discovery</h1>
 
-          <p>
-            Discover independent animation from creators on YouTube.
-          </p>
+          <div className="header-top">
+            <div>
+              <h1>Indie Animation Discovery</h1>
+
+              <p>
+                Discover independent animation from creators
+                on YouTube.
+              </p>
+            </div>
+
+            <div className="account-buttons">
+			{currentUser ? (
+			  <>
+				<span>
+				  Welcome, {currentUser.username}
+				</span>
+
+				<button
+				  onClick={() => {
+					localStorage.removeItem("token")
+					localStorage.removeItem("user")
+					setCurrentUser(null)
+				  }}
+				>
+				  Log Out
+				</button>
+			  </>
+			) : (
+                <>
+                  <button
+                    onClick={() => setAccountPage("login")}
+                  >
+                    Log In
+                  </button>
+
+                  <button
+                    onClick={() =>
+                      setAccountPage("register")
+                    }
+                  >
+                    Create Account
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
         </div>
       </header>
 
       <main className="main-content">
+
         <section className="discovery-controls">
           <h2>Discover an Animation</h2>
 
           <div className="controls">
+
             <div className="control-group">
               <label htmlFor="search">
                 Search
@@ -145,6 +233,7 @@ function App() {
                   Experimental
                 </option>
                 <option value="fantasy">Fantasy</option>
+				<option value="horror">Horror</option>
                 <option value="music">Music</option>
               </select>
             </div>
@@ -155,10 +244,12 @@ function App() {
             >
               Random Video
             </button>
+
           </div>
         </section>
 
         <section className="results-section">
+
           <div className="results-header">
             <h2>Available Animations</h2>
 
@@ -171,25 +262,29 @@ function App() {
           {filteredVideos.length === 0 ? (
             <div className="no-results">
               <h3>No videos found</h3>
+
               <p>
                 Try another search or category.
               </p>
             </div>
           ) : (
             <div className="video-grid">
+
               {filteredVideos.map((video) => (
                 <article
                   className="video-card"
                   key={video.id}
                 >
+
                   <div className="video-image">
-					<img
-						src={`/images/${video.image}`}
-						alt={video.title}
-					/>
-				  </div>
+                    <img
+                      src={`/images/${video.image}`}
+                      alt={video.title}
+                    />
+                  </div>
 
                   <div className="video-info">
+
                     <h3>{video.title}</h3>
 
                     <p className="creator">
@@ -206,12 +301,17 @@ function App() {
                     >
                       Watch on YouTube
                     </a>
+
                   </div>
+
                 </article>
               ))}
+
             </div>
           )}
+
         </section>
+
       </main>
 
       <footer className="footer">

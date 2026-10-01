@@ -1,9 +1,11 @@
-const express = require("express")
+const bcrypt = require("bcryptjs")
+const jwt = require("jsonwebtoken")
 const cors = require("cors")
+const express = require("express")
 const sqlite3 = require("sqlite3").verbose()
-
 const app = express()
 const PORT = 5000
+const JWT_SECRET = "indie-animation-development-secret"
 
 app.use(cors())
 app.use(express.json())
@@ -17,16 +19,21 @@ const db = new sqlite3.Database("./videos.db", (error) => {
 })
 
 db.serialize(() => {
-  db.run(`
-    CREATE TABLE IF NOT EXISTS videos (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      creator TEXT NOT NULL,
-      category TEXT NOT NULL,
-      url TEXT NOT NULL,
-	  image TEXT NOT NULL
-    )
-  `)
+	db.run(`
+		CREATE TABLE IF NOT EXISTS users (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		username TEXT NOT NULL UNIQUE,
+		email TEXT NOT NULL UNIQUE,
+		password TEXT NOT NULL,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+	)
+    `, (error) => {
+			if (error) {
+				console.error("Error creating users table:", error.message)
+			} else {
+				console.log("Users table is ready.")
+			}
+		})
 
   db.get(
     "SELECT COUNT(*) AS count FROM videos",
@@ -94,6 +101,13 @@ db.serialize(() => {
 			"comedy",
 			"https://www.youtube.com/watch?v=kpnwRg268FQ",
 			"Helluva_Boss_S1E2.jpg"
+          ],
+		   [
+            "High Fidelity(1984)",
+	        "VintageCG", 
+			"experimental",
+			"https://www.youtube.com/watch?v=WFoRJ5w2eEM",
+			"High_Fidelity(1984).jpg"
           ]
         ]
 
@@ -133,6 +147,141 @@ app.get("/api/videos", (req, res) => {
           error: error.message
         })
         return
+      }
+
+      res.json(rows)
+    }
+  )
+})
+
+app.post("/api/register", async (req, res) => {
+	const {username, email, password } = req.body
+
+	if (!username || !email || !password) {
+		return res.status(400).json({
+		error: "Username, email, and password are required."
+		})
+	}
+
+	if (password.length < 6) {
+		return res.status(400).json({
+		error: "Password must be at least 6 characters."
+		})
+	}
+
+	try {
+		const hashedPassword = await bcrypt.hash(password, 10)
+
+		db.run(
+		`
+		INSERT INTO users (username, email, password)
+		VALUES (?, ?, ?)
+		`,
+		[username, email, hashedPassword],
+		function (error) {
+			if (error) {
+				if (error.message.includes("UNIQUE")) {
+					return res.status(409).json({
+					error: "Username or email already exists."
+				})
+			}
+			 return res.status(500).json({
+				error: error.message
+			 })
+			}
+
+        res.status(201).json({
+          message: "Account created successfully.",
+          user: {
+            id: this.lastID,
+            username: username,
+            email: email
+          }
+        })
+      }
+    )
+  } catch (error) {
+    res.status(500).json({
+      error: "Unable to create account."
+    })
+  }
+})
+
+app.post("/api/login", (req, res) => {
+  const { email, password } = req.body
+
+  if (!email || !password) {
+    return res.status(400).json({
+      error: "Email and password are required."
+    })
+  }
+
+  db.get(
+    `
+    SELECT *
+    FROM users
+    WHERE email = ?
+    `,
+    [email],
+    async (error, user) => {
+      if (error) {
+        return res.status(500).json({
+          error: "Database error."
+        })
+      }
+
+      if (!user) {
+        return res.status(401).json({
+          error: "Invalid email or password."
+        })
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        password,
+        user.password
+      )
+
+      if (!passwordMatches) {
+        return res.status(401).json({
+          error: "Invalid email or password."
+        })
+      }
+	  const token = jwt.sign(
+		{
+			id: user.id,
+			username: user.username,
+			email: user.email
+		},
+		JWT_SECRET,
+			{
+			expiresIn: "2h"
+		}
+	  )
+
+      res.json({
+        message: "Login successful.",
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email
+        }
+      })
+    }
+  )
+})
+
+app.get("/api/users", (req, res) => {
+  db.all(
+    `
+    SELECT id, username, email, created_at
+    FROM users
+    `,
+    [],
+    (error, rows) => {
+      if (error) {
+        return res.status(500).json({
+          error: error.message
+        })
       }
 
       res.json(rows)
