@@ -188,78 +188,71 @@ app.get("/api/videos", (req, res) => {
 
 // Register a new account
 app.post("/api/register", async (req, res) => {
+	const {
+		username,
+		email,
+		password
+	} = req.body
 
-  const {
-    username,
-    email,
-    password
-  } = req.body
+	if (!username || !email || !password) {
+		return res.status(400).json({
+			error: "Username, email, and password are required."
+		})
+	}
 
-  if (!username || !email || !password) {
-    return res.status(400).json({
-      error: "Username, email, and password are required."
-    })
-  }
+	if (password.length < 6) {
+		return res.status(400).json({
+			error: "Password must be at least 6 characters."
+		})
+	}
 
-  if (password.length < 6) {
-    return res.status(400).json({
-      error: "Password must be at least 6 characters."
-    })
-  }
+	try {
+		const hashedPassword = await bcrypt.hash(password, 10)
+		db.run(
+			`
+			INSERT INTO users
+			(username, email, password)
+			VALUES (?, ?, ?)
+			`,
+			[
+			username,
+			email,
+			hashedPassword
+			],
+			function (error) {
 
-  try {
+			if (error) {
 
-    const hashedPassword =
-      await bcrypt.hash(password, 10)
+			  if (error.message.includes("UNIQUE")) {
+				return res.status(409).json({
+				  error: "Username or email already exists."
+				})
+			  }
 
-    db.run(
-      `
-      INSERT INTO users
-      (username, email, password)
-      VALUES (?, ?, ?)
-      `,
-      [
-        username,
-        email,
-        hashedPassword
-      ],
-      function (error) {
+			  return res.status(500).json({
+				error: error.message
+			  })
+			}
+				res.status(201).json({
+					  message: "Account created successfully.",
+					  user: {
+						id: this.lastID,
+						username: username,
+						email: email
+					  }
+				})
+			}
+		)
+	} catch (error) {
 
-        if (error) {
-
-          if (error.message.includes("UNIQUE")) {
-            return res.status(409).json({
-              error: "Username or email already exists."
-            })
-          }
-
-          return res.status(500).json({
-            error: error.message
-          })
-        }
-
-        res.status(201).json({
-          message: "Account created successfully.",
-          user: {
-            id: this.lastID,
-            username: username,
-            email: email
-          }
-        })
-      }
-    )
-
-  } catch (error) {
-
-    res.status(500).json({
-      error: "Unable to create account."
-    })
-  }
+	res.status(500).json({
+	error: "Unable to create account."
+	})
+	}
 })
 
 // Login
 app.post("/api/login", (req, res) => {
-
   const {
     email,
     password

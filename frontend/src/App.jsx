@@ -229,6 +229,7 @@ function App() {
                 <option value="all">All</option>
                 <option value="action">Action</option>
                 <option value="comedy">Comedy</option>
+				<option value="drama">Drama</option>
                 <option value="experimental">
                   Experimental
                 </option>
