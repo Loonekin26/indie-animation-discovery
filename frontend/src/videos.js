@@ -54,7 +54,7 @@ const videos = [
 	creator: "VivziePop",
 	category: "comedy",
 	url: "https://www.youtube.com/watch?v=kpnwRg268FQ",
-	}
+	},
 	{
 	id: 9,
 	title: "High Fidelity (1984)",
@@ -65,24 +65,24 @@ const videos = [
 	/*
 	{
 	id: 10,
-	title: "HELLUVA BOSS - ",
-	creator: "Vivziepop",
+	title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
+	creator: "VivziePop",
 	category: "comedy",
-	url: "https://www.youtube.com/"
+	url: "https://www.youtube.com/watch?v=el_PChGfJN8"
 	},
 	{
 	id: 11,
-	title: "Indie Animation Example 6",
-	creator: "Vivziepop",
+	title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
+	creator: "VivziePop",
 	category: "comedy",
-	url: "https://www.youtube.com/"
+	url: "https://www.youtube.com/watch?v=el_PChGfJN8"
 	},
 	{
 	id: 12,
-	title: "Indie Animation Example 6",
-	creator: "Vivziepop",
+	title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
+	creator: "VivziePop",
 	category: "comedy",
-	url: "https://www.youtube.com/"
+	url: "https://www.youtube.com/watch?v=el_PChGfJN8"
 	}*/
 ]
 

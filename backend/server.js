@@ -6,10 +6,24 @@ const jwt = require("jsonwebtoken")
 
 const app = express()
 const PORT = 5000
-const JWT_SECRET = "indie-animation-development-secret"
+const JWT_SECRET = process.env.JWT_SECRET || "indie-animation-development-secret"
 
 app.use(cors())
 app.use(express.json())
+
+function authenticateToken(req, res, next) {
+  const authorization = req.headers.authorization || ""
+  const [scheme, token] = authorization.split(" ")
+  if (scheme !== "Bearer" || !token) {
+    return res.status(401).json({ error: "Authentication required." })
+  }
+
+  jwt.verify(token, JWT_SECRET, (error, payload) => {
+    if (error) return res.status(401).json({ error: "Invalid or expired token." })
+    req.user = payload
+    next()
+  })
+}
 
 // Connect to SQLite database
 const db = new sqlite3.Database("./videos.db", (error) => {
@@ -285,11 +299,12 @@ app.post("/api/login", (req, res) => {
         })
       }
 
-      const passwordMatches =
-        await bcrypt.compare(
-          password,
-          user.password
-        )
+      let passwordMatches
+      try {
+        passwordMatches = await bcrypt.compare(password, user.password)
+      } catch (compareError) {
+        return res.status(500).json({ error: "Unable to verify credentials." })
+      }
 
       if (!passwordMatches) {
         return res.status(401).json({
@@ -353,5 +368,18 @@ app.get("/api/users", (req, res) => {
 app.listen(PORT, () => {
   console.log(
     `Backend server running at http://localhost:${PORT}`
+  )
+})
+
+// Validate a saved login token and return the current account.
+app.get("/api/me", authenticateToken, (req, res) => {
+  db.get(
+    "SELECT id, username, email FROM users WHERE id = ?",
+    [req.user.id],
+    (error, user) => {
+      if (error) return res.status(500).json({ error: "Database error." })
+      if (!user) return res.status(401).json({ error: "Account no longer exists." })
+      res.json({ user })
+    }
   )
 })

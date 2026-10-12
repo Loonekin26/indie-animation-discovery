@@ -1,0 +1,21 @@
+Frontend                    ✅
+React/Vite                  ✅
+CSS/design                  ✅
+JPG thumbnails              ✅
+Search                      ✅
+Category filtering          ✅
+Random selection            ✅
+No immediate repeat         ✅
+YouTube redirection         ✅
+Node/Express backend        ✅
+SQLite database             ✅
+Videos                      ✅ ADD MORE IF POSSIBLE
+User registration           ✅
+Password hashing            ✅
+Login                       ⚠️ NEEDS FIXING
+JWT Web Token               ⚠️ NEEDS TESTING
+Favorites                   ⏳
+Ratings                     ⏳
+History                     ⏳
+Recommendations             ⏳
+Administrator area          ⏳

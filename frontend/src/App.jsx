@@ -43,6 +43,27 @@ function App() {
       })
   }, [])
 
+  // Restore the signed-in account only when its saved JWT is still valid.
+  useEffect(() => {
+    const token = localStorage.getItem("token")
+    if (!token) return
+
+    fetch("http://localhost:5000/api/me", {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Session expired")
+        const data = await response.json()
+        setCurrentUser(data.user)
+        localStorage.setItem("user", JSON.stringify(data.user))
+      })
+      .catch(() => {
+        localStorage.removeItem("token")
+        localStorage.removeItem("user")
+        setCurrentUser(null)
+      })
+  }, [])
+
   // Filter videos by category and search
   const filteredVideos = videos.filter((video) => {
     const matchesCategory =

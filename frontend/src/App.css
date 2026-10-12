@@ -66,6 +66,9 @@ select {
 
 .discovery-controls h2 {
   margin-top: 0;
+  margin-bottom: 20px;
+  color: #30253a;
+  font-size: 22px;
 }
 
 .controls {
@@ -219,8 +222,7 @@ select {
 .account-buttons {
   display: flex;
   align-items: center;
-  gap: 15
-  px;
+  gap: 15px;
 }
 
 .account-page {
