@@ -1,112 +1,403 @@
-import {useEffect, useState} from "react"
+import { useEffect, useState } from "react"
 import Register from "./Register"
 import Login from "./Login"
 import "./App.css"
+
+const API_URL = "http://localhost:5000"
 
 function App() {
   const [videos, setVideos] = useState([])
   const [category, setCategory] = useState("all")
   const [searchText, setSearchText] = useState("")
   const [lastVideoId, setLastVideoId] = useState(null)
-
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-
-  // Account state
   const [accountPage, setAccountPage] = useState(null)
+
   const [currentUser, setCurrentUser] = useState(() => {
-  const savedUser = localStorage.getItem("user")
+    const savedUser = localStorage.getItem("user")
 
-  return savedUser
-    ? JSON.parse(savedUser)
-    : null
-})
+    try {
+      return savedUser ? JSON.parse(savedUser) : null
+    } catch {
+      return null
+    }
+  })
 
-  // Get videos from the backend database
+  // Favorites
+  const [favorites, setFavorites] = useState([])
+  const [showFavorites, setShowFavorites] = useState(false)
+  const [favoriteError, setFavoriteError] = useState("")
+
+  // Ratings
+  const [ratings, setRatings] = useState({})
+
+  // Watch history
+  const [showHistory, setShowHistory] = useState(false)
+  const [watchHistory, setWatchHistory] = useState([])
+  const [historyError, setHistoryError] = useState("")
+
+  // Load all videos
   useEffect(() => {
-    fetch("http://localhost:5000/api/videos")
-      .then((response) => {
+    const loadVideos = async () => {
+      try {
+        setLoading(true)
+        setError("")
+
+        const response = await fetch(`${API_URL}/api/videos`)
+
         if (!response.ok) {
           throw new Error("Failed to load videos.")
         }
 
-        return response.json()
-      })
-      .then((data) => {
-        setVideos(data)
-        setLoading(false)
-      })
-      .catch((error) => {
-        console.error(error)
-        setError("Unable to connect to the backend.")
-        setLoading(false)
-      })
-  }, [])
-
-  // Restore the signed-in account only when its saved JWT is still valid.
-  useEffect(() => {
-    const token = localStorage.getItem("token")
-    if (!token) return
-
-    fetch("http://localhost:5000/api/me", {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Session expired")
         const data = await response.json()
-        setCurrentUser(data.user)
-        localStorage.setItem("user", JSON.stringify(data.user))
-      })
-      .catch(() => {
-        localStorage.removeItem("token")
-        localStorage.removeItem("user")
-        setCurrentUser(null)
-      })
+        setVideos(data)
+      } catch (err) {
+        console.error("Load videos error:", err)
+        setError(
+          "Unable to load videos. Make sure the backend is running."
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadVideos()
   }, [])
 
-  // Filter videos by category and search
+  // Load the current user's favorites
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setFavorites([])
+      setFavoriteError("")
+      return
+    }
+
+    const loadFavorites = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/favorites/${currentUser.id}`
+        )
+
+        if (!response.ok) {
+          throw new Error("Failed to load favorites.")
+        }
+
+        setFavorites(await response.json())
+        setFavoriteError("")
+      } catch (err) {
+        console.error("Load favorites error:", err)
+        setFavoriteError("Unable to load favorites.")
+      }
+    }
+
+    loadFavorites()
+  }, [currentUser])
+
+  // Load ratings for all videos
+  useEffect(() => {
+    if (videos.length === 0) return
+
+    const loadRatings = async () => {
+      try {
+        const results = await Promise.all(
+          videos.map(async (video) => {
+            const query = currentUser?.id
+              ? `?userId=${currentUser.id}`
+              : ""
+
+            const response = await fetch(
+              `${API_URL}/api/ratings/${video.id}${query}`
+            )
+
+            if (!response.ok) {
+              throw new Error("Failed to load ratings.")
+            }
+
+            return [video.id, await response.json()]
+          })
+        )
+
+        setRatings(Object.fromEntries(results))
+      } catch (err) {
+        console.error("Load ratings error:", err)
+      }
+    }
+
+    loadRatings()
+  }, [videos, currentUser])
+
+  // Load watch history for the current user
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setWatchHistory([])
+      setHistoryError("")
+      return
+    }
+
+    const loadHistory = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/history/${currentUser.id}`
+        )
+
+        if (!response.ok) {
+          throw new Error("Failed to load watch history.")
+        }
+
+        setWatchHistory(await response.json())
+        setHistoryError("")
+      } catch (err) {
+        console.error("Load history error:", err)
+        setHistoryError("Unable to load watch history.")
+      }
+    }
+
+    loadHistory()
+  }, [currentUser])
+
+  // Handle successful login
+  const handleLogin = (user) => {
+    setCurrentUser(user)
+    localStorage.setItem("user", JSON.stringify(user))
+    setAccountPage(null)
+  }
+
+  // Log out
+  const handleLogout = () => {
+    localStorage.removeItem("user")
+    localStorage.removeItem("token")
+
+    setCurrentUser(null)
+    setFavorites([])
+    setRatings({})
+    setWatchHistory([])
+    setShowFavorites(false)
+    setShowHistory(false)
+    setFavoriteError("")
+    setHistoryError("")
+    setAccountPage(null)
+  }
+
+  // Open a random video without immediately repeating it
+  const randomVideo = () => {
+    const availableVideos = showFavorites
+      ? videos.filter((video) =>
+          favorites.some((favorite) => favorite.id === video.id)
+        )
+      : videos
+
+    if (availableVideos.length === 0) {
+      alert("There are no videos available to choose from.")
+      return
+    }
+
+    const choices =
+      availableVideos.length > 1
+        ? availableVideos.filter(
+            (video) => video.id !== lastVideoId
+          )
+        : availableVideos
+
+    const selectedVideo =
+      choices[Math.floor(Math.random() * choices.length)]
+
+    setLastVideoId(selectedVideo.id)
+
+    // Record the video if a user is logged in
+    recordWatch(selectedVideo)
+
+    window.open(
+      selectedVideo.url,
+      "_blank",
+      "noopener,noreferrer"
+    )
+  }
+
+  // Add or remove a favorite
+  const toggleFavorite = async (video) => {
+    if (!currentUser?.id) {
+      alert("Please log in to save favorites.")
+      setAccountPage("login")
+      return
+    }
+
+    const isFavorite = favorites.some(
+      (favorite) => favorite.id === video.id
+    )
+
+    try {
+      const response = await fetch(
+        isFavorite
+          ? `${API_URL}/api/favorites/${currentUser.id}/${video.id}`
+          : `${API_URL}/api/favorites`,
+        {
+          method: isFavorite ? "DELETE" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          ...(isFavorite
+            ? {}
+            : {
+                body: JSON.stringify({
+                  userId: currentUser.id,
+                  videoId: video.id,
+                }),
+              }),
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error("Failed to update favorite.")
+      }
+
+      setFavorites((previousFavorites) =>
+        isFavorite
+          ? previousFavorites.filter(
+              (favorite) => favorite.id !== video.id
+            )
+          : [...previousFavorites, video]
+      )
+
+      setFavoriteError("")
+    } catch (err) {
+      console.error("Update favorite error:", err)
+      setFavoriteError(
+        "Unable to update favorite. Please try again."
+      )
+    }
+  }
+
+  // Rate an animation from 1 to 5
+  const rateVideo = async (video, rating) => {
+    if (!currentUser?.id) {
+      alert("Please log in to rate animations.")
+      setAccountPage("login")
+      return
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/api/ratings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          userId: currentUser.id,
+          videoId: video.id,
+          rating,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to save rating.")
+      }
+
+      const ratingResponse = await fetch(
+        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`
+      )
+
+      if (!ratingResponse.ok) {
+        throw new Error("Failed to refresh rating.")
+      }
+
+      const updatedRating = await ratingResponse.json()
+
+      setRatings((previous) => ({
+        ...previous,
+        [video.id]: updatedRating,
+      }))
+    } catch (err) {
+      console.error("Submit rating error:", err)
+      alert("Unable to save your rating. Please try again.")
+    }
+  }
+
+  // Record a video opening in watch history
+  const recordWatch = async (video) => {
+    if (!currentUser?.id) return
+
+    try {
+      const response = await fetch(`${API_URL}/api/history`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          userId: currentUser.id,
+          videoId: video.id,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to record watch history.")
+      }
+
+      const historyResponse = await fetch(
+        `${API_URL}/api/history/${currentUser.id}`
+      )
+
+      if (!historyResponse.ok) {
+        throw new Error("Failed to refresh watch history.")
+      }
+
+      setWatchHistory(await historyResponse.json())
+      setHistoryError("")
+    } catch (err) {
+      console.error("Record watch error:", err)
+      setHistoryError("Unable to update watch history.")
+    }
+  }
+
+  // Clear watch history
+  const clearHistory = async () => {
+    if (!currentUser?.id) return
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/history/${currentUser.id}`,
+        { method: "DELETE" }
+      )
+
+      if (!response.ok) {
+        throw new Error("Failed to clear history.")
+      }
+
+      setWatchHistory([])
+      setHistoryError("")
+    } catch (err) {
+      console.error("Clear history error:", err)
+      setHistoryError("Unable to clear watch history.")
+    }
+  }
+
+  // Get categories from loaded videos
+  const categories = [
+    ...new Set(videos.map((video) => video.category)),
+  ].sort()
+
+  // Apply search, category, and favorites filters
   const filteredVideos = videos.filter((video) => {
     const matchesCategory =
       category === "all" || video.category === category
 
-    const search = searchText.toLowerCase()
+    const search = searchText.toLowerCase().trim()
 
     const matchesSearch =
-      video.title.toLowerCase().includes(search) ||
-      video.creator.toLowerCase().includes(search) ||
-      video.category.toLowerCase().includes(search)
+      (video.title || "").toLowerCase().includes(search) ||
+      (video.creator || "").toLowerCase().includes(search) ||
+      (video.category || "").toLowerCase().includes(search)
 
-    return matchesCategory && matchesSearch
+    const isFavorite = favorites.some(
+      (favorite) => favorite.id === video.id
+    )
+
+    const matchesFavorites = !showFavorites || isFavorite
+
+    return matchesCategory && matchesSearch && matchesFavorites
   })
 
-  // Select a random video without immediately repeating the previous video
-  const randomVideo = () => {
-    if (filteredVideos.length === 0) {
-      alert("No videos match your search.")
-      return
-    }
-
-    let availableVideos = filteredVideos.filter(
-      (video) => video.id !== lastVideoId
-    )
-
-    if (availableVideos.length === 0) {
-      availableVideos = filteredVideos
-    }
-
-    const randomIndex = Math.floor(
-      Math.random() * availableVideos.length
-    )
-
-    const selectedVideo = availableVideos[randomIndex]
-
-    setLastVideoId(selectedVideo.id)
-
-    // Redirect to YouTube
-    window.location.href = selectedVideo.url
-  }
-
-  // Show registration page
+  // Account pages
   if (accountPage === "register") {
     return (
       <Register
@@ -115,45 +406,12 @@ function App() {
     )
   }
 
-  // Show login page
   if (accountPage === "login") {
     return (
       <Login
-        onLogin={(user) => {
-          setCurrentUser(user)
-          setAccountPage(null)
-        }}
-        onSwitchToRegister={() =>
-          setAccountPage("register")
-        }
+        onLogin={handleLogin}
+        onSwitchToRegister={() => setAccountPage("register")}
       />
-    )
-  }
-
-  // Loading screen
-  if (loading) {
-    return (
-      <div className="app">
-        <main className="main-content">
-          <h1>Indie Animation Discovery</h1>
-          <p>Loading videos...</p>
-        </main>
-      </div>
-    )
-  }
-
-  // Backend error screen
-  if (error) {
-    return (
-      <div className="app">
-        <main className="main-content">
-          <h1>Indie Animation Discovery</h1>
-          <p>{error}</p>
-          <p>
-            Make sure the backend server is running on port 5000.
-          </p>
-        </main>
-      </div>
     )
   }
 
@@ -161,46 +419,44 @@ function App() {
     <div className="app">
       <header className="header">
         <div className="header-content">
-
           <div className="header-top">
             <div>
               <h1>Indie Animation Discovery</h1>
-
               <p>
-                Discover independent animation from creators
-                on YouTube.
+                Discover independent animations from creators
+                around the world.
               </p>
             </div>
 
             <div className="account-buttons">
-			{currentUser ? (
-			  <>
-				<span>
-				  Welcome, {currentUser.username}
-				</span>
+              {currentUser ? (
+                <>
+                  <span className="welcome-message">
+                    Welcome, {currentUser.username}!
+                  </span>
 
-				<button
-				  onClick={() => {
-					localStorage.removeItem("token")
-					localStorage.removeItem("user")
-					setCurrentUser(null)
-				  }}
-				>
-				  Log Out
-				</button>
-			  </>
-			) : (
+                  <button
+                    type="button"
+                    className="account-button"
+                    onClick={handleLogout}
+                  >
+                    Log Out
+                  </button>
+                </>
+              ) : (
                 <>
                   <button
+                    type="button"
+                    className="account-button"
                     onClick={() => setAccountPage("login")}
                   >
                     Log In
                   </button>
 
                   <button
-                    onClick={() =>
-                      setAccountPage("register")
-                    }
+                    type="button"
+                    className="account-button"
+                    onClick={() => setAccountPage("register")}
                   >
                     Create Account
                   </button>
@@ -208,26 +464,27 @@ function App() {
               )}
             </div>
           </div>
-
         </div>
       </header>
 
       <main className="main-content">
+        {favoriteError && (
+          <p className="favorite-error">{favoriteError}</p>
+        )}
 
         <section className="discovery-controls">
           <h2>Discover an Animation</h2>
 
           <div className="controls">
-
             <div className="control-group">
               <label htmlFor="search">
-                Search
+                Search animations
               </label>
 
               <input
                 id="search"
                 type="text"
-                placeholder="Title, creator, or category"
+                placeholder="Search title, creator, or category..."
                 value={searchText}
                 onChange={(event) =>
                   setSearchText(event.target.value)
@@ -237,7 +494,7 @@ function App() {
 
             <div className="control-group">
               <label htmlFor="category">
-                Category
+                Filter by category
               </label>
 
               <select
@@ -247,33 +504,63 @@ function App() {
                   setCategory(event.target.value)
                 }
               >
-                <option value="all">All</option>
-                <option value="action">Action</option>
-                <option value="comedy">Comedy</option>
-				<option value="drama">Drama</option>
-                <option value="experimental">
-                  Experimental
-                </option>
-                <option value="fantasy">Fantasy</option>
-				<option value="horror">Horror</option>
-                <option value="music">Music</option>
+                <option value="all">All Categories</option>
+
+                {categories.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
               </select>
             </div>
 
             <button
+              type="button"
+              className={`favorites-filter ${
+                showFavorites ? "active" : ""
+              }`}
+              onClick={() => {
+                setShowFavorites((previous) => !previous)
+                setShowHistory(false)
+              }}
+            >
+              {showFavorites
+                ? "Show All Videos"
+                : "Show Favorites"}
+            </button>
+
+            <button
+              type="button"
+              className={`favorites-filter ${
+                showHistory ? "active" : ""
+              }`}
+              onClick={() => {
+                setShowHistory((previous) => !previous)
+                setShowFavorites(false)
+              }}
+            >
+              {showHistory
+                ? "Hide Watch History"
+                : "Watch History"}
+            </button>
+
+            <button
+              type="button"
               className="random-button"
               onClick={randomVideo}
             >
               Random Video
             </button>
-
           </div>
         </section>
 
         <section className="results-section">
-
           <div className="results-header">
-            <h2>Available Animations</h2>
+            <h2>
+              {showFavorites
+                ? "My Favorite Animations"
+                : "Available Animations"}
+            </h2>
 
             <span>
               {filteredVideos.length} video
@@ -281,65 +568,197 @@ function App() {
             </span>
           </div>
 
-          {filteredVideos.length === 0 ? (
+          {loading ? (
             <div className="no-results">
-              <h3>No videos found</h3>
-
+              <p>Loading animations...</p>
+            </div>
+          ) : error ? (
+            <div className="no-results">
+              <p>{error}</p>
+            </div>
+          ) : filteredVideos.length === 0 ? (
+            <div className="no-results">
               <p>
-                Try another search or category.
+                {showFavorites
+                  ? currentUser
+                    ? "You have no matching favorites yet. Add a video using the favorite button."
+                    : "Please log in to view your favorites."
+                  : "No animations match your search."}
               </p>
             </div>
           ) : (
             <div className="video-grid">
+              {filteredVideos.map((video) => {
+                const isFavorite = favorites.some(
+                  (favorite) => favorite.id === video.id
+                )
 
-              {filteredVideos.map((video) => (
-                <article
-                  className="video-card"
-                  key={video.id}
-                >
+                const videoRating = ratings[video.id]
 
-                  <div className="video-image">
-                    <img
-                      src={`/images/${video.image}`}
-                      alt={video.title}
-                    />
-                  </div>
+                return (
+                  <article
+                    className="video-card"
+                    key={video.id}
+                  >
+                    <div className="video-image">
+                      <img
+                        src={`/images/${video.image}`}
+                        alt={video.title}
+                        onError={(event) => {
+                          event.currentTarget.style.display = "none"
+                        }}
+                      />
+                    </div>
 
-                  <div className="video-info">
+                    <div className="video-info">
+                      <button
+                        type="button"
+                        className={`favorite-button ${
+                          isFavorite ? "is-favorite" : ""
+                        }`}
+                        onClick={() => toggleFavorite(video)}
+                        aria-label={
+                          isFavorite
+                            ? "Remove from favorites"
+                            : "Add to favorites"
+                        }
+                      >
+                        {isFavorite
+                          ? "♥ Remove Favorite"
+                          : "♡ Add to Favorites"}
+                      </button>
 
-                    <h3>{video.title}</h3>
+                      <div className="rating-section">
+                        <p className="rating-average">
+                          Average rating:{" "}
+                          {videoRating?.ratingCount > 0
+                            ? `${videoRating.averageRating} / 5`
+                            : "Not rated yet"}
 
-                    <p className="creator">
-                      {video.creator}
-                    </p>
+                          {videoRating?.ratingCount > 0 &&
+                            ` (${videoRating.ratingCount} ratings)`}
+                        </p>
 
-                    <span className="category">
-                      {video.category}
-                    </span>
+                        <label htmlFor={`rating-${video.id}`}>
+                          Your rating
+                        </label>
 
-                    <a
-                      className="watch-button"
-                      href={video.url}
-                    >
-                      Watch on YouTube
-                    </a>
+                        <select
+                          id={`rating-${video.id}`}
+                          value={videoRating?.userRating ?? ""}
+                          onChange={(event) =>
+                            rateVideo(
+                              video,
+                              Number(event.target.value)
+                            )
+                          }
+                        >
+                          <option value="" disabled>
+                            Select a rating
+                          </option>
+                          <option value="1">1 star</option>
+                          <option value="2">2 stars</option>
+                          <option value="3">3 stars</option>
+                          <option value="4">4 stars</option>
+                          <option value="5">5 stars</option>
+                        </select>
+                      </div>
 
-                  </div>
+                      <h3>{video.title}</h3>
+                      <p className="creator">{video.creator}</p>
 
-                </article>
-              ))}
+                      <span className="category">
+                        {video.category}
+                      </span>
 
+                      <a
+                        className="watch-button"
+                        href={video.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => recordWatch(video)}
+                      >
+                        Watch on YouTube
+                      </a>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           )}
-
         </section>
 
+        {showHistory && (
+          <section className="history-section">
+            <div className="results-header">
+              <h2>Recently Watched</h2>
+
+              {currentUser?.id &&
+                watchHistory.length > 0 && (
+                  <button
+                    type="button"
+                    className="clear-history-button"
+                    onClick={clearHistory}
+                  >
+                    Clear History
+                  </button>
+                )}
+            </div>
+
+            {historyError && (
+              <p className="favorite-error">
+                {historyError}
+              </p>
+            )}
+
+            {!currentUser?.id ? (
+              <div className="no-results">
+                Please log in to view your watch history.
+              </div>
+            ) : watchHistory.length === 0 ? (
+              <div className="no-results">
+                You haven't watched any animations yet.
+              </div>
+            ) : (
+              <div className="history-list">
+                {watchHistory.map((video) => (
+                  <article
+                    className="history-item"
+                    key={video.historyId}
+                  >
+                    <div>
+                      <h3>{video.title}</h3>
+                      <p>{video.creator}</p>
+
+                      <small>
+                        Watched:{" "}
+                        {new Date(
+                          video.watchedAt.endsWith("Z")
+                            ? video.watchedAt
+                            : `${video.watchedAt.replace(" ", "T")}Z`
+                        ).toLocaleString()}
+                      </small>
+                    </div>
+
+                    <a
+                      className="watch-button history-watch-button"
+                      href={video.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => recordWatch(video)}
+                    >
+                      Watch Again
+                    </a>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       <footer className="footer">
-        <p>
-          Indie Animation Discovery &copy; 2026
-        </p>
+        <p>Indie Animation Discovery Application</p>
       </footer>
     </div>
   )

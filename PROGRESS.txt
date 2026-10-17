@@ -14,8 +14,8 @@ User registration           ✅
 Password hashing            ✅
 Login                       ⚠️ NEEDS FIXING
 JWT Web Token               ⚠️ NEEDS TESTING
-Favorites                   ⏳
-Ratings                     ⏳
-History                     ⏳
+Favorites                   ✅
+Ratings                     ✅
+History                     ✅
 Recommendations             ⏳
 Administrator area          ⏳

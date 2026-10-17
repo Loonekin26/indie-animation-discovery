@@ -334,3 +334,137 @@ select {
     gap: 5px;
   }
 }
+
+/* Favorites */
+
+.favorite-button,
+.favorites-filter {
+  padding: 10px 14px;
+  border: 1px solid #c8a2d8;
+  border-radius: 6px;
+  background: #f6f1fa;
+  color: #4b315c;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.favorite-button {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.favorite-button:hover,
+.favorites-filter:hover {
+  background: #e3d0eb;
+}
+
+.favorite-button.is-favorite,
+.favorites-filter.active {
+  background: #80529a;
+  color: white;
+  border-color: #80529a;
+}
+
+.favorite-error {
+  color: #a12626;
+  margin-bottom: 16px;
+}
+
+/* Ratings */
+
+.rating-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f6f1fa;
+}
+
+.rating-average {
+  margin: 0;
+  font-size: 14px;
+  font-weight: bold;
+  color: #4b315c;
+}
+
+.rating-section label {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.rating-section select {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #c8a2d8;
+  border-radius: 6px;
+  background: white;
+  color: #30253a;
+}
+
+/* Watch history */
+
+.history-section {
+  margin-top: 35px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.history-item h3 {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.history-item p {
+  margin: 0 0 8px;
+  color: #666;
+}
+
+.history-item small {
+  color: #666;
+}
+
+.history-watch-button {
+  flex-shrink: 0;
+  min-width: 120px;
+}
+
+.clear-history-button {
+  padding: 10px 14px;
+  border: 1px solid #c8a2d8;
+  border-radius: 6px;
+  background: #f6f1fa;
+  color: #4b315c;
+  font-weight: bold;
+}
+
+.clear-history-button:hover {
+  background: #e3d0eb;
+}
+
+@media (max-width: 600px) {
+  .history-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .history-watch-button {
+    width: 100%;
+  }
+}
