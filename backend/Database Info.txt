@@ -1,0 +1,12 @@
+
+
+SELECT id, username, email
+FROM users;
+
+2	Dom	dominiquelunes123@gmail.com
+
+
+INSERT OR IGNORE INTO administrators (user_id)
+VALUES (2);
+
+SELECT COUNT(*) AS total_videos FROM videos;

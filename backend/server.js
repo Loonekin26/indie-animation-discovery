@@ -1,723 +1,963 @@
-const express = require("express")
-const cors = require("cors")
-const sqlite3 = require("sqlite3").verbose()
-const bcrypt = require("bcryptjs")
-const jwt = require("jsonwebtoken")
 
-const app = express()
-const PORT = 5000
-const JWT_SECRET = process.env.JWT_SECRET || "indie-animation-development-secret"
+const express = require("express");
+const cors = require("cors");
+const sqlite3 = require("sqlite3").verbose();
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const path = require("path");
 
-app.use(cors())
-app.use(express.json())
+const app = express();
+const PORT = 5000;
 
-function authenticateToken(req, res, next) {
-  const authorization = req.headers.authorization || ""
-  const [scheme, token] = authorization.split(" ")
-  if (scheme !== "Bearer" || !token) {
-    return res.status(401).json({ error: "Authentication required." })
-  }
+// Development configuration.
+// Move JWT_SECRET to an environment variable before deployment.
+const JWT_SECRET = process.env.JWT_SECRET || "change-this-development-secret";
 
-  jwt.verify(token, JWT_SECRET, (error, payload) => {
-    if (error) return res.status(401).json({ error: "Invalid or expired token." })
-    req.user = payload
-    next()
-  })
-}
+app.use(cors());
+app.use(express.json());
 
-// Connect to SQLite database
-const db = new sqlite3.Database("./videos.db", (error) => {
-  if (error) {
-    console.error("Database connection failed:", error.message)
-  } else {
-    console.log("Connected to SQLite database.")
-  }
-})
+// Always use the database located in this backend folder.
+const db = new sqlite3.Database(path.join(__dirname, "videos.db"), (error) => {
+    if (error) {
+        console.error("Database connection error:", error.message);
+    } else {
+        console.log("Connected to the SQLite database.");
+    }
+});
+
+// --------------------------------------------------
+// DATABASE TABLES
+// --------------------------------------------------
 
 db.serialize(() => {
-	// Videos table
-	db.run(`
-	CREATE TABLE IF NOT EXISTS videos (
-	  id INTEGER PRIMARY KEY AUTOINCREMENT,
-	  title TEXT NOT NULL,
-	  creator TEXT NOT NULL,
-	  category TEXT NOT NULL,
-	  url TEXT NOT NULL,
-	  image TEXT NOT NULL
-	)
-	`, (error) => {
-	if (error) {
-	  console.error("Error creating videos table:", error.message)
-	} else {
-	  console.log("Videos table is ready.")
-	}
-	})
-
-	// Users table
-	db.run(`
-	CREATE TABLE IF NOT EXISTS users (
-	  id INTEGER PRIMARY KEY AUTOINCREMENT,
-	  username TEXT NOT NULL UNIQUE,
-	  email TEXT NOT NULL UNIQUE,
-	  password TEXT NOT NULL,
-	  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-	)
-	`, (error) => {
-	if (error) {
-	  console.error("Error creating users table:", error.message)
-	} else {
-	  console.log("Users table is ready.")
-	}
-	})
-  
-	// Favorites table
-	db.run(`
-	  CREATE TABLE IF NOT EXISTS favorites (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		user_id INTEGER NOT NULL,
-		video_id INTEGER NOT NULL,
-		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-
-		FOREIGN KEY (user_id) REFERENCES users(id),
-		FOREIGN KEY (video_id) REFERENCES videos(id),
-
-		UNIQUE(user_id, video_id)
-	  )
-	`, (error) => {
-	  if (error) {
-		console.error("Favorites table error:", error.message)
-	  } else {
-		console.log("Favorites table is ready.")
-	  }
-	})
-	
-	// One rating per user per video (Ratings)
-	db.run(`
-	  CREATE TABLE IF NOT EXISTS ratings (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		user_id INTEGER NOT NULL,
-		video_id INTEGER NOT NULL,
-		rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
-		created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-		FOREIGN KEY (user_id) REFERENCES users(id),
-		FOREIGN KEY (video_id) REFERENCES videos(id),
-		UNIQUE(user_id, video_id)
-	  )
-	`, (error) => {
-	  if (error) {
-		console.error("Ratings table error:", error.message)
-	  } else {
-		console.log("Ratings table is ready.")
-	  }
-	})
-
-	// Times a user watches a video (History)
-	db.run(`
-	  CREATE TABLE IF NOT EXISTS watch_history (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		user_id INTEGER NOT NULL,
-		video_id INTEGER NOT NULL,
-		watched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-		FOREIGN KEY (user_id) REFERENCES users(id),
-		FOREIGN KEY (video_id) REFERENCES videos(id)
-	  )
-	`, (error) => {
-	  if (error) {
-		console.error("Watch history table error:", error.message)
-	  } else {
-		console.log("Watch history table is ready.")
-	  }
-	})	
-
-
-  // Check whether videos already exist
-  db.get(
-    "SELECT COUNT(*) AS count FROM videos",
-    [],
-    (error, row) => {
-
-      if (error) {
-        console.error(
-          "Error checking videos table:",
-          error.message
+    db.run(`
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            email TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
-        return
-      }
+    `);
 
-      if (row.count === 0) {
+    db.run(`
+        CREATE TABLE IF NOT EXISTS videos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            creator TEXT NOT NULL,
+            category TEXT NOT NULL,
+            url TEXT NOT NULL,
+            image TEXT
+        )
+    `);
 
-        const videos = [
-          [
-            "HELLUVA BOSS - MISSION: ZERO",
-            "VivziePop",
-            "comedy",
-            "https://www.youtube.com/watch?v=Pu12or7uOHE",
-            "Helluva_Boss_Mission_Zero.jpg"
-          ],
-          [
-            "The Backwater Gospel",
-            "Bo Mathorne",
-            "horror",
-            "https://www.youtube.com/watch?v=vVkDrIacHJM",
-            "The_Backwater_Gospel.jpg"
-          ],
-          [
-            "LACKADAISY (Pilot)",
-            "Lackadaisy",
-            "action",
-            "https://www.youtube.com/watch?v=vffu6FG4YP4",
-            "Lackadaisy.jpg"
-          ],
-          [
-            "Blockhead - 'The Music Scene' (Official Video)",
-            "Ninja Tune",
-            "music",
-            "https://www.youtube.com/watch?v=NhheiPTdZCw",
-            "The_Music_Scene.jpg"
-          ],
-          [
-            "DOUBLE KING",
-            "Felix Colgrave",
-            "fantasy",
-            "https://www.youtube.com/watch?v=w_MSFkZHNi4",
-            "DOUBLE_KING.jpg"
-          ],
-          [
-            "Starters - Typomaniac (FULL)",
-            "Movieunleashers",
-            "drama",
-            "https://www.youtube.com/watch?v=AXCI_bNXKig",
-            "Starters_Typomaniac.jpg"
-          ],
-          [
-            "HELLUVA BOSS - Murder Family // S1: Episode 1",
-            "VivziePop",
-            "comedy",
-            "https://www.youtube.com/watch?v=el_PChGfJN8",
-            "Helluva_Boss_S1E1.jpg"
-          ],
-          [
-            "HELLUVA BOSS - Loo Loo Land // S1: Episode 2",
-            "VivziePop",
-            "comedy",
-            "https://www.youtube.com/watch?v=kpnwRg268FQ",
-            "Helluva_Boss_S1E2.jpg"
-          ],
-          [
-            "High Fidelity (1984)",
-            "VintageCG",
-            "experimental",
-            "https://www.youtube.com/watch?v=WFoRJ5w2eEM",
-            "High_Fidelity_1984.jpg"
-          ]
-        ]
+    db.run(`
+        CREATE TABLE IF NOT EXISTS favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            video_id INTEGER NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (video_id) REFERENCES videos(id),
+            UNIQUE(user_id, video_id)
+        )
+    `);
 
-        const statement = db.prepare(`
-          INSERT INTO videos
-          (title, creator, category, url, image)
-          VALUES (?, ?, ?, ?, ?)
-        `)
+    db.run(`
+        CREATE TABLE IF NOT EXISTS ratings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            video_id INTEGER NOT NULL,
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (video_id) REFERENCES videos(id),
+            UNIQUE(user_id, video_id)
+        )
+    `);
 
-        videos.forEach((video) => {
-          statement.run(video)
-        })
+    db.run(`
+        CREATE TABLE IF NOT EXISTS watch_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            video_id INTEGER NOT NULL,
+            watched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (video_id) REFERENCES videos(id)
+        )
+    `);
 
-        statement.finalize()
+    db.run(`
+        CREATE TABLE IF NOT EXISTS administrators (
+            user_id INTEGER PRIMARY KEY,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+    `);
 
-        console.log("Video data inserted into database.")
+    console.log("Database tables are ready.");
+});
 
-      } else {
-        console.log("Video data already exists.")
-      }
+// --------------------------------------------------
+// HELPER FUNCTIONS
+// --------------------------------------------------
+
+function isValidUserId(userId) {
+    return Number.isInteger(Number(userId)) && Number(userId) > 0;
+}
+
+function isValidYouTubeUrl(value) {
+    try {
+        const parsed = new URL(value);
+
+        if (parsed.protocol !== "https:") {
+            return false;
+        }
+
+        const hostname = parsed.hostname.toLowerCase();
+
+        return (
+            hostname === "youtube.com" ||
+            hostname.endsWith(".youtube.com") ||
+            hostname === "youtu.be" ||
+            hostname.endsWith(".youtu.be")
+        );
+    } catch {
+        return false;
     }
-  )
-})
+}
 
-// Home route
-app.get("/", (req, res) => {
-  res.json({
-    message: "Indie Animation Discovery API is running."
-  })
-})
-
-// Get all videos
-app.get("/api/videos", (req, res) => {
-  db.all(
-    "SELECT * FROM videos ORDER BY id",
-    [],
-    (error, rows) => {
-
-      if (error) {
-        return res.status(500).json({
-          error: error.message
-        })
-      }
-
-      res.json(rows)
-    }
-  )
-})
-
-// Getting a User's favorite videos 
-app.get("/api/favorites/:userId", (req, res) => {
-  const userId = Number(req.params.userId)
-
-  if (!Number.isInteger(userId) || userId <= 0) {
-    return res.status(400).json({
-      error: "Invalid user ID."
-    })
-  }
-
-  const sql = `
-    SELECT videos.*
-    FROM favorites
-    JOIN videos ON favorites.video_id = videos.id
-    WHERE favorites.user_id = ?
-    ORDER BY favorites.created_at DESC
-  `
-
-  db.all(sql, [userId], (error, rows) => {
-    if (error) {
-      console.error("Get favorites error:", error.message)
-      return res.status(500).json({
-        error: "Failed to retrieve favorites."
-      })
-    }
-
-    res.json(rows)
-  })
-})
-
-// Get a video's average rating and the current user's rating (Rating)
-app.get("/api/ratings/:videoId", (req, res) => {
-  const videoId = Number(req.params.videoId)
-  const userId = req.query.userId
-    ? Number(req.query.userId)
-    : null
-
-  if (!Number.isInteger(videoId) || videoId <= 0) {
-    return res.status(400).json({ error: "Invalid video ID." })
-  }
-
-  const sql = `
-    SELECT
-      ROUND(AVG(rating), 1) AS averageRating,
-      COUNT(*) AS ratingCount
-    FROM ratings
-    WHERE video_id = ?
-  `
-
-  db.get(sql, [videoId], (error, summary) => {
-    if (error) {
-      console.error("Get rating error:", error.message)
-      return res.status(500).json({ error: "Failed to get ratings." })
-    }
-
-    if (!userId) {
-      return res.json({
-        averageRating: summary.averageRating || 0,
-        ratingCount: summary.ratingCount || 0,
-        userRating: null,
-      })
+function requireAdmin(userId, callback) {
+    if (!isValidUserId(userId)) {
+        callback(null, false);
+        return;
     }
 
     db.get(
-      `SELECT rating FROM ratings WHERE video_id = ? AND user_id = ?`,
-      [videoId, userId],
-      (ratingError, row) => {
-        if (ratingError) {
-          return res.status(500).json({
-            error: "Failed to get your rating.",
-          })
+        "SELECT user_id FROM administrators WHERE user_id = ?",
+        [Number(userId)],
+        (error, row) => {
+            if (error) {
+                callback(error, false);
+                return;
+            }
+
+            callback(null, Boolean(row));
+        }
+    );
+}
+
+function checkAdminRequest(userId, res, callback) {
+    requireAdmin(userId, (error, isAdmin) => {
+        if (error) {
+            console.error("Administrator check error:", error.message);
+            res.status(500).json({ error: "Could not verify administrator access." });
+            return;
         }
 
-        res.json({
-          averageRating: summary.averageRating || 0,
-          ratingCount: summary.ratingCount || 0,
-          userRating: row ? row.rating : null,
-        })
-      }
-    )
-  })
-})
+        if (!isAdmin) {
+            res.status(403).json({ error: "Administrator access required." });
+            return;
+        }
 
-// Add or update a user's rating (Rating)
-app.post("/api/ratings", (req, res) => {
-  const { userId, videoId, rating } = req.body
+        callback();
+    });
+}
 
-  if (
-    !Number.isInteger(userId) ||
-    userId <= 0 ||
-    !Number.isInteger(videoId) ||
-    videoId <= 0 ||
-    !Number.isInteger(rating) ||
-    rating < 1 ||
-    rating > 5
-  ) {
-    return res.status(400).json({
-      error: "A valid user ID, video ID, and rating from 1 to 5 are required.",
-    })
-  }
+// --------------------------------------------------
+// HOME
+// --------------------------------------------------
 
-  const sql = `
-    INSERT INTO ratings (user_id, video_id, rating)
-    VALUES (?, ?, ?)
-    ON CONFLICT(user_id, video_id)
-    DO UPDATE SET
-      rating = excluded.rating,
-      created_at = CURRENT_TIMESTAMP
-  `
+app.get("/", (req, res) => {
+    res.send("Indie Animation Discovery API is running.");
+});
 
-  db.run(sql, [userId, videoId, rating], (error) => {
-    if (error) {
-      console.error("Save rating error:", error.message)
-      return res.status(500).json({ error: "Failed to save rating." })
+// --------------------------------------------------
+// VIDEOS
+// --------------------------------------------------
+
+// Get every video.
+app.get("/api/videos", (req, res) => {
+    db.all("SELECT * FROM videos ORDER BY id DESC", [], (error, rows) => {
+        if (error) {
+            console.error("Get videos error:", error.message);
+            return res.status(500).json({ error: "Could not load videos." });
+        }
+
+        res.json(rows);
+    });
+});
+
+// --------------------------------------------------
+// USER REGISTRATION AND LOGIN
+// --------------------------------------------------
+
+app.post("/api/register", async (req, res) => {
+    const { username, email, password } = req.body;
+
+    if (!username || !email || !password) {
+        return res.status(400).json({
+            error: "Username, email, and password are required."
+        });
     }
 
-    res.json({ message: "Rating saved." })
-  })
-})
+    try {
+        const hashedPassword = await bcrypt.hash(password, 10);
 
-// Get a user's most recent watch history
-app.get("/api/history/:userId", (req, res) => {
-  const userId = Number(req.params.userId)
+        db.run(
+            `INSERT INTO users (username, email, password)
+             VALUES (?, ?, ?)`,
+            [username.trim(), email.trim().toLowerCase(), hashedPassword],
+            function (error) {
+                if (error) {
+                    if (error.message.includes("UNIQUE")) {
+                        return res.status(409).json({
+                            error: "That username or email is already registered."
+                        });
+                    }
 
-  if (!Number.isInteger(userId) || userId <= 0) {
-    return res.status(400).json({ error: "Invalid user ID." })
-  }
+                    console.error("Registration error:", error.message);
+                    return res.status(500).json({
+                        error: "Could not create the account."
+                    });
+                }
 
-  const sql = `
-    SELECT
-      watch_history.id AS historyId,
-      watch_history.watched_at AS watchedAt,
-      videos.*
-    FROM watch_history
-    JOIN videos ON videos.id = watch_history.video_id
-    WHERE watch_history.user_id = ?
-    ORDER BY watch_history.id DESC
-    LIMIT 50
-  `
+                res.status(201).json({
+                    message: "Account created successfully.",
+                    user: {
+                        id: this.lastID,
+                        username: username.trim(),
+                        email: email.trim().toLowerCase()
+                    }
+                });
+            }
+        );
+    } catch (error) {
+        console.error("Password hashing error:", error.message);
+        res.status(500).json({ error: "Could not create the account." });
+    }
+});
 
-  db.all(sql, [userId], (error, rows) => {
-    if (error) {
-      console.error("Get history error:", error.message)
-      return res.status(500).json({
-        error: "Failed to retrieve watch history.",
-      })
+app.post("/api/login", (req, res) => {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+        return res.status(400).json({
+            error: "Email and password are required."
+        });
     }
 
-    res.json(rows)
-  })
-})
+    db.get(
+        "SELECT * FROM users WHERE email = ?",
+        [email.trim().toLowerCase()],
+        async (error, user) => {
+            if (error) {
+                console.error("Login database error:", error.message);
+                return res.status(500).json({ error: "Login failed." });
+            }
 
-// Record that a user opened a video
-app.post("/api/history", (req, res) => {
-  const { userId, videoId } = req.body
+            if (!user) {
+                return res.status(401).json({
+                    error: "Invalid email or password."
+                });
+            }
 
-  if (
-    !Number.isInteger(userId) ||
-    userId <= 0 ||
-    !Number.isInteger(videoId) ||
-    videoId <= 0
-  ) {
-    return res.status(400).json({
-      error: "Valid user ID and video ID are required.",
-    })
-  }
+            try {
+                const passwordMatches = await bcrypt.compare(
+                    password,
+                    user.password
+                );
 
-  db.run(
-    `INSERT INTO watch_history (user_id, video_id) VALUES (?, ?)`,
-    [userId, videoId],
-    function (error) {
-      if (error) {
-        console.error("Record history error:", error.message)
-        return res.status(500).json({
-          error: "Failed to record watch history.",
-        })
-      }
+                if (!passwordMatches) {
+                    return res.status(401).json({
+                        error: "Invalid email or password."
+                    });
+                }
 
-      res.json({ message: "Watch history recorded." })
+                const token = jwt.sign(
+                    { id: user.id, username: user.username },
+                    JWT_SECRET,
+                    { expiresIn: "2h" }
+                );
+
+                res.json({
+                    message: "Login successful.",
+                    token,
+                    user: {
+                        id: user.id,
+                        username: user.username,
+                        email: user.email
+                    }
+                });
+            } catch (compareError) {
+                console.error("Login error:", compareError.message);
+                res.status(500).json({ error: "Login failed." });
+            }
+        }
+    );
+});
+
+// Return user information without passwords.
+app.get("/api/users", (req, res) => {
+    db.all(
+        "SELECT id, username, email, created_at FROM users ORDER BY id",
+        [],
+        (error, rows) => {
+            if (error) {
+                console.error("Get users error:", error.message);
+                return res.status(500).json({ error: "Could not load users." });
+            }
+
+            res.json(rows);
+        }
+    );
+});
+
+// --------------------------------------------------
+// FAVORITES
+// --------------------------------------------------
+
+// Get a user's favorite videos.
+app.get("/api/favorites/:userId", (req, res) => {
+    const userId = Number(req.params.userId);
+
+    if (!isValidUserId(userId)) {
+        return res.status(400).json({ error: "Invalid user ID." });
     }
-  )
-})
 
-// Clear a user's watch history
-app.delete("/api/history/:userId", (req, res) => {
-  const userId = Number(req.params.userId)
+    const sql = `
+        SELECT videos.*
+        FROM favorites
+        JOIN videos ON videos.id = favorites.video_id
+        WHERE favorites.user_id = ?
+        ORDER BY favorites.created_at DESC
+    `;
 
-  if (!Number.isInteger(userId) || userId <= 0) {
-    return res.status(400).json({ error: "Invalid user ID." })
-  }
+    db.all(sql, [userId], (error, rows) => {
+        if (error) {
+            console.error("Get favorites error:", error.message);
+            return res.status(500).json({ error: "Could not load favorites." });
+        }
 
-  db.run(
-    `DELETE FROM watch_history WHERE user_id = ?`,
-    [userId],
-    function (error) {
-      if (error) {
-        console.error("Clear history error:", error.message)
-        return res.status(500).json({
-          error: "Failed to clear watch history.",
-        })
-      }
+        res.json(rows);
+    });
+});
 
-      res.json({ message: "Watch history cleared." })
-    }
-  )
-})
-
-// Adding a video to favorites 
+// Add a video to favorites.
 app.post("/api/favorites", (req, res) => {
-  const { userId, videoId } = req.body
+    const { userId, videoId } = req.body;
 
-  if (
-    !Number.isInteger(userId) ||
-    userId <= 0 ||
-    !Number.isInteger(videoId) ||
-    videoId <= 0
-  ) {
-    return res.status(400).json({
-      error: "Valid user ID and video ID are required."
-    })
-  }
-
-  const sql = `
-    INSERT INTO favorites (user_id, video_id)
-    VALUES (?, ?)
-    ON CONFLICT(user_id, video_id) DO NOTHING
-  `
-
-  db.run(sql, [userId, videoId], function (error) {
-    if (error) {
-      console.error("Add favorite error:", error.message)
-      return res.status(500).json({
-        error: "Failed to add favorite."
-      })
-    }
-
-    res.json({
-      message: "Favorite saved."
-    })
-  })
-})
-
-// Removing a video from favorites 
-app.delete(
-  "/api/favorites/:userId/:videoId",
-  (req, res) => {
-    const userId = Number(req.params.userId)
-    const videoId = Number(req.params.videoId)
-
-    if (
-      !Number.isInteger(userId) ||
-      userId <= 0 ||
-      !Number.isInteger(videoId) ||
-      videoId <= 0
-    ) {
-      return res.status(400).json({
-        error: "Invalid user ID or video ID."
-      })
+    if (!isValidUserId(userId) || !isValidUserId(videoId)) {
+        return res.status(400).json({
+            error: "Valid user ID and video ID are required."
+        });
     }
 
     db.run(
-      `DELETE FROM favorites
-       WHERE user_id = ? AND video_id = ?`,
-      [userId, videoId],
-      function (error) {
+        "INSERT OR IGNORE INTO favorites (user_id, video_id) VALUES (?, ?)",
+        [Number(userId), Number(videoId)],
+        function (error) {
+            if (error) {
+                console.error("Add favorite error:", error.message);
+                return res.status(500).json({ error: "Could not add favorite." });
+            }
+
+            res.json({
+                message: this.changes
+                    ? "Video added to favorites."
+                    : "Video is already a favorite."
+            });
+        }
+    );
+});
+
+// Remove a video from favorites.
+app.delete("/api/favorites/:userId/:videoId", (req, res) => {
+    const userId = Number(req.params.userId);
+    const videoId = Number(req.params.videoId);
+
+    if (!isValidUserId(userId) || !isValidUserId(videoId)) {
+        return res.status(400).json({ error: "Invalid user ID or video ID." });
+    }
+
+    db.run(
+        "DELETE FROM favorites WHERE user_id = ? AND video_id = ?",
+        [userId, videoId],
+        function (error) {
+            if (error) {
+                console.error("Remove favorite error:", error.message);
+                return res.status(500).json({
+                    error: "Could not remove favorite."
+                });
+            }
+
+            res.json({ message: "Favorite removed successfully." });
+        }
+    );
+});
+
+// --------------------------------------------------
+// RATINGS
+// --------------------------------------------------
+
+// Get average rating, number of ratings, and the current user's rating.
+app.get("/api/ratings/:videoId", (req, res) => {
+    const videoId = Number(req.params.videoId);
+    const userId = req.query.userId ? Number(req.query.userId) : null;
+
+    if (!isValidUserId(videoId)) {
+        return res.status(400).json({ error: "Invalid video ID." });
+    }
+
+    const sql = `
+        SELECT
+            ROUND(AVG(rating), 1) AS averageRating,
+            COUNT(*) AS ratingCount,
+            MAX(CASE WHEN user_id = ? THEN rating END) AS userRating
+        FROM ratings
+        WHERE video_id = ?
+    `;
+
+    db.get(sql, [userId, videoId], (error, row) => {
         if (error) {
-          console.error("Remove favorite error:", error.message)
-          return res.status(500).json({
-            error: "Failed to remove favorite."
-          })
+            console.error("Get ratings error:", error.message);
+            return res.status(500).json({ error: "Could not load ratings." });
         }
 
         res.json({
-          message: "Favorite removed."
-        })
-      }
-    )
-  }
-)
+            averageRating: row.averageRating || 0,
+            ratingCount: row.ratingCount || 0,
+            userRating: row.userRating || null
+        });
+    });
+});
 
-// Register a new account
-app.post("/api/register", async (req, res) => {
-	const {
-		username,
-		email,
-		password
-	} = req.body
+// Create or update a user's rating.
+app.post("/api/ratings", (req, res) => {
+    const { userId, videoId, rating } = req.body;
+    const numericRating = Number(rating);
 
-	if (!username || !email || !password) {
-		return res.status(400).json({
-			error: "Username, email, and password are required."
-		})
-	}
-
-	if (password.length < 6) {
-		return res.status(400).json({
-			error: "Password must be at least 6 characters."
-		})
-	}
-
-	try {
-		const hashedPassword = await bcrypt.hash(password, 10)
-		db.run(
-			`
-			INSERT INTO users
-			(username, email, password)
-			VALUES (?, ?, ?)
-			`,
-			[
-			username,
-			email,
-			hashedPassword
-			],
-			function (error) {
-
-			if (error) {
-
-			  if (error.message.includes("UNIQUE")) {
-				return res.status(409).json({
-				  error: "Username or email already exists."
-				})
-			  }
-
-			  return res.status(500).json({
-				error: error.message
-			  })
-			}
-				res.status(201).json({
-					  message: "Account created successfully.",
-					  user: {
-						id: this.lastID,
-						username: username,
-						email: email
-					  }
-				})
-			}
-		)
-	} catch (error) {
-
-	res.status(500).json({
-	error: "Unable to create account."
-	})
-	}
-})
-
-// Login
-app.post("/api/login", (req, res) => {
-  const {
-    email,
-    password
-  } = req.body
-
-  if (!email || !password) {
-    return res.status(400).json({
-      error: "Email and password are required."
-    })
-  }
-
-  db.get(
-    `
-    SELECT *
-    FROM users
-    WHERE email = ?
-    `,
-    [email],
-    async (error, user) => {
-
-      if (error) {
-        return res.status(500).json({
-          error: "Database error."
-        })
-      }
-
-      if (!user) {
-        return res.status(401).json({
-          error: "Invalid email or password."
-        })
-      }
-
-      let passwordMatches
-      try {
-        passwordMatches = await bcrypt.compare(password, user.password)
-      } catch (compareError) {
-        return res.status(500).json({ error: "Unable to verify credentials." })
-      }
-
-      if (!passwordMatches) {
-        return res.status(401).json({
-          error: "Invalid email or password."
-        })
-      }
-
-      // Create login token
-      const token = jwt.sign(
-        {
-          id: user.id,
-          username: user.username,
-          email: user.email
-        },
-        JWT_SECRET,
-        {
-          expiresIn: "2h"
-        }
-      )
-
-      // Send token and user information
-      res.json({
-        message: "Login successful.",
-        token: token,
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email
-        }
-      })
+    if (
+        !isValidUserId(userId) ||
+        !isValidUserId(videoId) ||
+        !Number.isInteger(numericRating) ||
+        numericRating < 1 ||
+        numericRating > 5
+    ) {
+        return res.status(400).json({
+            error: "Provide valid user and video IDs and a rating from 1 to 5."
+        });
     }
-  )
-})
 
-// Get users (for development/testing)
-app.get("/api/users", (req, res) => {
-  db.all(
-    `
-    SELECT
-      id,
-      username,
-      email,
-      created_at
-    FROM users
-    `,
-    [],
-    (error, rows) => {
+    const sql = `
+        INSERT INTO ratings (user_id, video_id, rating)
+        VALUES (?, ?, ?)
+        ON CONFLICT(user_id, video_id)
+        DO UPDATE SET rating = excluded.rating,
+                      created_at = CURRENT_TIMESTAMP
+    `;
 
-      if (error) {
-        return res.status(500).json({
-          error: error.message
-        })
-      }
+    db.run(
+        sql,
+        [Number(userId), Number(videoId), numericRating],
+        (error) => {
+            if (error) {
+                console.error("Save rating error:", error.message);
+                return res.status(500).json({ error: "Could not save rating." });
+            }
 
-      res.json(rows)
+            res.json({ message: "Rating saved successfully." });
+        }
+    );
+});
+
+// --------------------------------------------------
+// WATCH HISTORY
+// --------------------------------------------------
+
+// Get the 50 most recently watched videos.
+app.get("/api/history/:userId", (req, res) => {
+    const userId = Number(req.params.userId);
+
+    if (!isValidUserId(userId)) {
+        return res.status(400).json({ error: "Invalid user ID." });
     }
-  )
-})
 
-// Start server
+    const sql = `
+        SELECT
+            watch_history.id AS historyId,
+            watch_history.watched_at AS watchedAt,
+            videos.*
+        FROM watch_history
+        JOIN videos ON videos.id = watch_history.video_id
+        WHERE watch_history.user_id = ?
+        ORDER BY watch_history.watched_at DESC, watch_history.id DESC
+        LIMIT 50
+    `;
+
+    db.all(sql, [userId], (error, rows) => {
+        if (error) {
+            console.error("Get history error:", error.message);
+            return res.status(500).json({
+                error: "Could not load watch history."
+            });
+        }
+
+        res.json(rows);
+    });
+});
+
+// Record a watched video.
+app.post("/api/history", (req, res) => {
+    const { userId, videoId } = req.body;
+
+    if (!isValidUserId(userId) || !isValidUserId(videoId)) {
+        return res.status(400).json({
+            error: "Valid user ID and video ID are required."
+        });
+    }
+
+    db.run(
+        "INSERT INTO watch_history (user_id, video_id) VALUES (?, ?)",
+        [Number(userId), Number(videoId)],
+        function (error) {
+            if (error) {
+                console.error("Record history error:", error.message);
+                return res.status(500).json({
+                    error: "Could not record watch history."
+                });
+            }
+
+            res.status(201).json({ message: "Watch history updated." });
+        }
+    );
+});
+
+// Clear a user's watch history.
+app.delete("/api/history/:userId", (req, res) => {
+    const userId = Number(req.params.userId);
+
+    if (!isValidUserId(userId)) {
+        return res.status(400).json({ error: "Invalid user ID." });
+    }
+
+    db.run(
+        "DELETE FROM watch_history WHERE user_id = ?",
+        [userId],
+        function (error) {
+            if (error) {
+                console.error("Clear history error:", error.message);
+                return res.status(500).json({
+                    error: "Could not clear watch history."
+                });
+            }
+
+            res.json({ message: "Watch history cleared." });
+        }
+    );
+});
+
+// --------------------------------------------------
+// RECOMMENDATIONS
+// --------------------------------------------------
+
+// Recommend videos using favorite categories, highly rated categories,
+// community ratings, and watch history.
+app.get("/api/recommendations/:userId", (req, res) => {
+    const userId = Number(req.params.userId);
+
+    if (!isValidUserId(userId)) {
+        return res.status(400).json({ error: "Invalid user ID." });
+    }
+
+    const sql = `
+        SELECT
+            videos.*,
+            ROUND(COALESCE(AVG(all_ratings.rating), 0), 1) AS averageRating,
+            COUNT(DISTINCT all_ratings.user_id) AS ratingCount,
+
+            (
+                CASE WHEN EXISTS (
+                    SELECT 1
+                    FROM favorites f
+                    JOIN videos fv ON fv.id = f.video_id
+                    WHERE f.user_id = ?
+                      AND fv.category = videos.category
+                ) THEN 5 ELSE 0 END
+
+                +
+
+                CASE WHEN EXISTS (
+                    SELECT 1
+                    FROM ratings ur
+                    JOIN videos uv ON uv.id = ur.video_id
+                    WHERE ur.user_id = ?
+                      AND ur.rating >= 4
+                      AND uv.category = videos.category
+                ) THEN 5 ELSE 0 END
+
+                +
+
+                COALESCE(AVG(all_ratings.rating), 0)
+            ) AS recommendationScore
+
+        FROM videos
+        LEFT JOIN ratings all_ratings
+            ON all_ratings.video_id = videos.id
+
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM watch_history wh
+            WHERE wh.user_id = ?
+              AND wh.video_id = videos.id
+        )
+
+        GROUP BY videos.id
+        ORDER BY recommendationScore DESC, RANDOM()
+        LIMIT 10
+    `;
+
+    db.all(sql, [userId, userId, userId], (error, rows) => {
+        if (error) {
+            console.error("Recommendations error:", error.message);
+            return res.status(500).json({
+                error: "Could not load recommendations."
+            });
+        }
+
+        res.json(rows);
+    });
+});
+
+// --------------------------------------------------
+// ADMINISTRATOR AREA
+// --------------------------------------------------
+
+// Check whether a user is an administrator.
+app.get("/api/admin/check/:userId", (req, res) => {
+    const userId = Number(req.params.userId);
+
+    if (!isValidUserId(userId)) {
+        return res.status(400).json({ error: "Invalid user ID." });
+    }
+
+    requireAdmin(userId, (error, isAdmin) => {
+        if (error) {
+            console.error("Admin check error:", error.message);
+            return res.status(500).json({
+                error: "Could not check administrator access."
+            });
+        }
+
+        res.json({ isAdmin });
+    });
+});
+
+// Add a video.
+app.post("/api/admin/videos", (req, res) => {
+    const { userId, title, creator, category, url, image } = req.body;
+
+    checkAdminRequest(userId, res, () => {
+        if (!title?.trim() || !creator?.trim() || !category?.trim() || !url?.trim()) {
+            return res.status(400).json({
+                error: "Title, creator, category, and YouTube URL are required."
+            });
+        }
+
+        if (!isValidYouTubeUrl(url.trim())) {
+            return res.status(400).json({
+                error: "Enter a valid HTTPS YouTube URL."
+            });
+        }
+
+        const sql = `
+            INSERT INTO videos (title, creator, category, url, image)
+            VALUES (?, ?, ?, ?, ?)
+        `;
+
+        db.run(
+            sql,
+            [
+                title.trim(),
+                creator.trim(),
+                category.trim(),
+                url.trim(),
+                image?.trim() || ""
+            ],
+            function (error) {
+                if (error) {
+                    console.error("Admin add video error:", error.message);
+                    return res.status(500).json({ error: "Could not add video." });
+                }
+
+                res.status(201).json({
+                    message: "Video added successfully.",
+                    videoId: this.lastID
+                });
+            }
+        );
+    });
+});
+
+// Edit a video.
+app.put("/api/admin/videos/:videoId", (req, res) => {
+    const videoId = Number(req.params.videoId);
+    const { userId, title, creator, category, url, image } = req.body;
+
+    if (!isValidUserId(videoId)) {
+        return res.status(400).json({ error: "Invalid video ID." });
+    }
+
+    checkAdminRequest(userId, res, () => {
+        if (!title?.trim() || !creator?.trim() || !category?.trim() || !url?.trim()) {
+            return res.status(400).json({
+                error: "Title, creator, category, and YouTube URL are required."
+            });
+        }
+
+        if (!isValidYouTubeUrl(url.trim())) {
+            return res.status(400).json({
+                error: "Enter a valid HTTPS YouTube URL."
+            });
+        }
+
+        const sql = `
+            UPDATE videos
+            SET title = ?, creator = ?, category = ?, url = ?, image = ?
+            WHERE id = ?
+        `;
+
+        db.run(
+            sql,
+            [
+                title.trim(),
+                creator.trim(),
+                category.trim(),
+                url.trim(),
+                image?.trim() || "",
+                videoId
+            ],
+            function (error) {
+                if (error) {
+                    console.error("Admin edit video error:", error.message);
+                    return res.status(500).json({ error: "Could not update video." });
+                }
+
+                if (this.changes === 0) {
+                    return res.status(404).json({ error: "Video not found." });
+                }
+
+                res.json({ message: "Video updated successfully." });
+            }
+        );
+    });
+});
+
+// Delete a video and its related favorites, ratings, and watch history.
+app.delete("/api/admin/videos/:videoId", (req, res) => {
+    const videoId = Number(req.params.videoId);
+    const userId = Number(req.query.userId);
+
+    if (!isValidUserId(videoId)) {
+        return res.status(400).json({ error: "Invalid video ID." });
+    }
+
+    checkAdminRequest(userId, res, () => {
+        db.run("BEGIN TRANSACTION", (beginError) => {
+            if (beginError) {
+                console.error("Delete transaction error:", beginError.message);
+                return res.status(500).json({ error: "Could not delete video." });
+            }
+
+            const deletions = [
+                ["DELETE FROM favorites WHERE video_id = ?", [videoId]],
+                ["DELETE FROM ratings WHERE video_id = ?", [videoId]],
+                ["DELETE FROM watch_history WHERE video_id = ?", [videoId]],
+                ["DELETE FROM videos WHERE id = ?", [videoId]]
+            ];
+
+            function deleteNext(index) {
+                if (index >= deletions.length) {
+                    db.run("COMMIT", (commitError) => {
+                        if (commitError) {
+                            return db.run("ROLLBACK", () => {
+                                res.status(500).json({
+                                    error: "Could not complete video deletion."
+                                });
+                            });
+                        }
+
+                        res.json({ message: "Video deleted successfully." });
+                    });
+
+                    return;
+                }
+
+                const [sql, params] = deletions[index];
+
+                db.run(sql, params, function (error) {
+                    if (error) {
+                        console.error("Delete video error:", error.message);
+
+                        return db.run("ROLLBACK", () => {
+                            res.status(500).json({
+                                error: "Could not delete video."
+                            });
+                        });
+                    }
+
+                    if (index === deletions.length - 1 && this.changes === 0) {
+                        return db.run("ROLLBACK", () => {
+                            res.status(404).json({ error: "Video not found." });
+                        });
+                    }
+
+                    deleteNext(index + 1);
+                });
+            }
+
+            deleteNext(0);
+        });
+    });
+});
+
+// Check whether stored YouTube URLs have publicly accessible video metadata.
+// This checks YouTube's oEmbed response; it does not guarantee playback.
+app.post("/api/admin/check-links", async (req, res) => {
+    const { userId } = req.body;
+
+    checkAdminRequest(userId, res, async () => {
+        db.all("SELECT id, title, url FROM videos ORDER BY id", [], async (error, rows) => {
+            if (error) {
+                console.error("Load links error:", error.message);
+                return res.status(500).json({ error: "Could not load video links." });
+            }
+
+            const results = await Promise.all(
+                rows.map(async (video) => {
+                    if (!isValidYouTubeUrl(video.url)) {
+                        return {
+                            id: video.id,
+                            title: video.title,
+                            url: video.url,
+                            working: false,
+                            reason: "Invalid YouTube URL format."
+                        };
+                    }
+
+                    try {
+                        const oembedUrl =
+                            "https://www.youtube.com/oembed?format=json&url=" +
+                            encodeURIComponent(video.url);
+
+                        const response = await fetch(oembedUrl, {
+                            signal: AbortSignal.timeout(8000)
+                        });
+
+                        return {
+                            id: video.id,
+                            title: video.title,
+                            url: video.url,
+                            working: response.ok,
+                            reason: response.ok
+                                ? "YouTube returned video metadata."
+                                : "YouTube could not return public video metadata."
+                        };
+                    } catch {
+                        return {
+                            id: video.id,
+                            title: video.title,
+                            url: video.url,
+                            working: false,
+                            reason: "Could not check the URL. It may be unavailable or the request failed."
+                        };
+                    }
+                })
+            );
+
+            res.json(results);
+        });
+    });
+});
+
+// --------------------------------------------------
+// START SERVER
+// --------------------------------------------------
+
 app.listen(PORT, () => {
-  console.log(
-    `Backend server running at http://localhost:${PORT}`
-  )
-})
+    console.log(`Server running at http://localhost:${PORT}`);
+});
 
-// Validate a saved login token and return the current account.
-app.get("/api/me", authenticateToken, (req, res) => {
-  db.get(
-    "SELECT id, username, email FROM users WHERE id = ?",
-    [req.user.id],
-    (error, user) => {
-      if (error) return res.status(500).json({ error: "Database error." })
-      if (!user) return res.status(401).json({ error: "Account no longer exists." })
-      res.json({ user })
+
+// --------------------------------------------------
+// DELETE USER
+// --------------------------------------------------
+app.delete("/api/users/:id", (req, res) => {
+    const userId = Number(req.params.id);
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+        return res.status(400).json({ error: "Invalid user ID." });
     }
-  )
-})
+
+    db.serialize(() => {
+        db.run("BEGIN TRANSACTION", (beginError) => {
+            if (beginError) {
+                return res.status(500).json({
+                    error: "Could not start deletion."
+                });
+            }
+
+            const queries = [
+                ["DELETE FROM favorites WHERE user_id = ?", [userId]],
+                ["DELETE FROM ratings WHERE user_id = ?", [userId]],
+                ["DELETE FROM watch_history WHERE user_id = ?", [userId]],
+                ["DELETE FROM administrators WHERE user_id = ?", [userId]],
+                ["DELETE FROM users WHERE id = ?", [userId]]
+            ];
+
+            function runNext(index) {
+                if (index >= queries.length) {
+                    return db.run("COMMIT", (error) => {
+                        if (error) {
+                            return db.run("ROLLBACK", () => {
+                                res.status(500).json({
+                                    error: "Could not complete deletion."
+                                });
+                            });
+                        }
+
+                        res.json({
+                            message: "User and related data deleted."
+                        });
+                    });
+                }
+
+                const [sql, params] = queries[index];
+
+                db.run(sql, params, function (error) {
+                    if (error) {
+                        return db.run("ROLLBACK", () => {
+                            res.status(500).json({
+                                error: "Could not delete user data."
+                            });
+                        });
+                    }
+
+                    if (
+                        index === queries.length - 1 &&
+                        this.changes === 0
+                    ) {
+                        return db.run("ROLLBACK", () => {
+                            res.status(404).json({
+                                error: "User not found."
+                            });
+                        });
+                    }
+
+                    runNext(index + 1);
+                });
+            }
+
+            runNext(0);
+        });
+    });
+});
