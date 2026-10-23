@@ -1,17 +1,22 @@
 
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const sqlite3 = require("sqlite3").verbose();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const path = require("path");
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 // Development configuration.
 // Move JWT_SECRET to an environment variable before deployment.
 const JWT_SECRET = process.env.JWT_SECRET || "change-this-development-secret";
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
 app.use(cors());
 app.use(express.json());
@@ -94,6 +99,18 @@ db.serialize(() => {
         )
     `);
 
+    db.run(`
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at INTEGER NOT NULL,
+            used_at INTEGER,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id)
+        )
+    `);
+
     console.log("Database tables are ready.");
 });
 
@@ -162,6 +179,175 @@ function checkAdminRequest(userId, res, callback) {
         callback();
     });
 }
+
+// --------------------------------------------------
+// FORGOT PASSWORD / RESET PASSWORD
+// --------------------------------------------------
+
+function createMailTransport() {
+    if (!process.env.SMTP_HOST || !process.env.SMTP_PORT || !process.env.SMTP_FROM) {
+        return null;
+    }
+
+    return nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT),
+        secure: String(process.env.SMTP_SECURE).toLowerCase() === "true",
+        auth: process.env.SMTP_USER && process.env.SMTP_PASS
+            ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+            : undefined
+    });
+}
+
+// Always return the same message so callers cannot discover registered emails.
+app.post("/api/forgot-password", (req, res) => {
+    const email = typeof req.body.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+
+    const genericResponse = {
+        message: "If an account with that email exists, password-reset instructions will be sent."
+    };
+
+    if (!email || email.length > 254) {
+        return res.status(200).json(genericResponse);
+    }
+
+    db.get("SELECT id, email, username FROM users WHERE email = ?", [email], (lookupError, user) => {
+        if (lookupError) {
+            console.error("Forgot-password lookup error:", lookupError.message);
+            return res.status(200).json(genericResponse);
+        }
+
+        if (!user) {
+            return res.status(200).json(genericResponse);
+        }
+
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+        const expiresAt = Date.now() + 15 * 60 * 1000;
+
+        db.run("DELETE FROM password_reset_tokens WHERE user_id = ?", [user.id], (deleteError) => {
+            if (deleteError) {
+                console.error("Could not clear previous reset tokens:", deleteError.message);
+                return res.status(200).json(genericResponse);
+            }
+
+            db.run(
+                "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
+                [user.id, tokenHash, expiresAt],
+                async (insertError) => {
+                    if (insertError) {
+                        console.error("Could not create reset token:", insertError.message);
+                        return res.status(200).json(genericResponse);
+                    }
+
+                    const resetUrl = `${FRONTEND_URL}/?resetToken=${encodeURIComponent(rawToken)}`;
+                    const transporter = createMailTransport();
+
+                    if (!transporter) {
+                        // Local development only: open this link from the backend terminal.
+                        console.log(`Password reset link for ${user.email}: ${resetUrl}`);
+                        return res.status(200).json(genericResponse);
+                    }
+
+                    try {
+                        await transporter.sendMail({
+                            from: process.env.SMTP_FROM,
+                            to: user.email,
+                            subject: "Reset your Indie Animation Discovery password",
+                            text: `Hello ${user.username},\n\nUse this link to reset your password. It expires in 15 minutes and can only be used once:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+                            html: `<p>Hello ${String(user.username).replace(/[&<>"']/g, "")},</p><p>Use the link below to reset your password. It expires in 15 minutes and can only be used once.</p><p><a href="${resetUrl}">Reset password</a></p><p>If you did not request this, you can ignore this email.</p>`
+                        });
+                    } catch (mailError) {
+                        console.error("Could not send password reset email:", mailError.message);
+                        // Do not expose whether the account exists or email delivery failed.
+                    }
+
+                    return res.status(200).json(genericResponse);
+                }
+            );
+        });
+    });
+});
+
+app.post("/api/reset-password", (req, res) => {
+    const { token, newPassword } = req.body;
+
+    if (typeof token !== "string" || token.length < 32 || token.length > 256) {
+        return res.status(400).json({ error: "This password-reset link is invalid or expired. Request a new link." });
+    }
+
+    if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) {
+        return res.status(400).json({ error: "Your new password must be between 8 and 128 characters." });
+    }
+
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+
+    db.get(
+        `SELECT id, user_id FROM password_reset_tokens
+         WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`,
+        [tokenHash, Date.now()],
+        async (lookupError, resetRecord) => {
+            if (lookupError) {
+                console.error("Reset-token lookup error:", lookupError.message);
+                return res.status(500).json({ error: "Could not reset the password. Please try again." });
+            }
+
+            if (!resetRecord) {
+                return res.status(400).json({ error: "This password-reset link is invalid or expired. Request a new link." });
+            }
+
+            try {
+                const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+                db.run("BEGIN TRANSACTION", (beginError) => {
+                    if (beginError) {
+                        return res.status(500).json({ error: "Could not reset the password. Please try again." });
+                    }
+
+                    db.run("UPDATE users SET password = ? WHERE id = ?", [hashedPassword, resetRecord.user_id], function (updateError) {
+                        if (updateError || this.changes !== 1) {
+                            return db.run("ROLLBACK", () => {
+                                console.error("Password update error:", updateError?.message || "User not found");
+                                res.status(500).json({ error: "Could not reset the password. Please try again." });
+                            });
+                        }
+
+                        db.run("UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL", [Date.now(), resetRecord.id], function (tokenError) {
+                            if (tokenError || this.changes !== 1) {
+                                return db.run("ROLLBACK", () => {
+                                    res.status(400).json({ error: "This password-reset link has already been used. Request a new link." });
+                                });
+                            }
+
+                            db.run("DELETE FROM password_reset_tokens WHERE user_id = ? AND id <> ?", [resetRecord.user_id, resetRecord.id], (cleanupError) => {
+                                if (cleanupError) {
+                                    return db.run("ROLLBACK", () => {
+                                        res.status(500).json({ error: "Could not complete the password reset." });
+                                    });
+                                }
+
+                                db.run("COMMIT", (commitError) => {
+                                    if (commitError) {
+                                        return db.run("ROLLBACK", () => {
+                                            res.status(500).json({ error: "Could not complete the password reset." });
+                                        });
+                                    }
+
+                                    res.json({ message: "Password reset successfully. You can now log in with your new password." });
+                                });
+                            });
+                        });
+                    });
+                });
+            } catch (hashError) {
+                console.error("New password hashing error:", hashError.message);
+                res.status(500).json({ error: "Could not reset the password. Please try again." });
+            }
+        }
+    );
+});
 
 // --------------------------------------------------
 // HOME
@@ -915,21 +1101,37 @@ app.delete("/api/users/:id", (req, res) => {
             ];
 
             function runNext(index) {
-                if (index >= queries.length) {
-                    return db.run("COMMIT", (error) => {
-                        if (error) {
-                            return db.run("ROLLBACK", () => {
-                                res.status(500).json({
-                                    error: "Could not complete deletion."
-                                });
-                            });
-                        }
+				if (index >= queries.length) {
+					return db.run("COMMIT", (error) => {
+						if (error) {
+							return db.run("ROLLBACK", () => {
+								res.status(500).json({
+									error: "Could not complete deletion."
+								});
+							});
+						}
 
-                        res.json({
-                            message: "User and related data deleted."
-                        });
-                    });
-                }
+						// Reset the user ID counter only when no users remain.
+						db.run(
+							`DELETE FROM sqlite_sequence
+							 WHERE name = 'users'
+							 AND NOT EXISTS (SELECT 1 FROM users)`,
+							(resetError) => {
+								if (resetError) {
+									console.error(
+										"Could not reset user ID counter:",
+										resetError.message
+									);
+								}
+
+								res.json({
+									message: "User and related data deleted."
+								});
+							}
+						);
+					});
+				}
+
 
                 const [sql, params] = queries[index];
 

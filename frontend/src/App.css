@@ -468,3 +468,49 @@ select {
     width: 100%;
   }
 }
+
+
+/* Forgot-password and reset-password forms */
+.account-card .forgot-password-button {
+  display: block;
+  margin: 12px 0 0 auto;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: #80529a;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.account-card .forgot-password-button:hover,
+.account-card .switch-button:hover {
+  color: #5c3474;
+  text-decoration: underline;
+}
+
+.account-help-text {
+  color: #62566b;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 18px;
+}
+
+.account-card button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.account-message {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.success-message {
+  color: #216e3a;
+}
+
+@media (max-width: 480px) {
+  .account-card {
+    padding: 24px 20px;
+  }
+}
