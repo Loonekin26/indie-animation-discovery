@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import Register from "./Register"
 import Login from "./Login"
+import MusicPlayer from "./MusicPlayer";
 import "./App.css"
 
 const API_URL = "http://localhost:5000"
@@ -466,7 +467,7 @@ function App() {
           </div>
         </div>
       </header>
-
+	  <MusicPlayer />
       <main className="main-content">
         {favoriteError && (
           <p className="favorite-error">{favoriteError}</p>
