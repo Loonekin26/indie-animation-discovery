@@ -1,72 +1,86 @@
 
 .music-player {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 14px 18px;
-  margin: 16px 0;
-  background: #eee4f8;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto 24px;
+  padding: 20px;
+  background: #eee5fa;
   color: #30253a;
-  border: 1px solid #d8c4ed;
+  border: 1px solid #d6c3ef;
   border-radius: 12px;
+  box-shadow: 0 3px 10px rgba(48, 37, 58, 0.08);
 }
 
 .music-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  text-align: center;
+  margin-bottom: 16px;
 }
 
-.music-info span {
-  font-size: 0.9rem;
-  color: #6e5b7c;
+.music-info h2 {
+  margin: 0 0 6px;
+  color: #49315f;
+  font-size: 1.25rem;
+}
+
+.music-info p {
+  margin: 0;
+  color: #59466b;
+  font-size: 0.95rem;
 }
 
 .music-controls {
-  flex: 1;
-  min-width: 260px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 16px;
 }
 
 .music-buttons {
   display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
 .music-buttons button {
-  padding: 9px 16px;
+  min-width: 85px;
+  padding: 9px 18px;
   border: none;
-  border-radius: 8px;
-  background: #8054a8;
-  color: white;
+  border-radius: 7px;
+  background: #8054ad;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s ease;
 }
 
 .music-buttons button:hover:not(:disabled) {
-  background: #68408e;
+  background: #67408f;
 }
 
 .music-buttons button:disabled {
-  opacity: 0.5;
+  background: #b9a7ca;
+  color: #f7f2fb;
   cursor: not-allowed;
+  opacity: 0.8;
 }
 
 .seek-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  width: 100%;
+  max-width: 600px;
+  gap: 12px;
+  color: #49315f;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
 
 .seek-slider {
   flex: 1;
-  min-width: 80px;
-  accent-color: #8054a8;
+  min-width: 0;
+  accent-color: #8054ad;
   cursor: pointer;
 }
 
@@ -75,18 +89,27 @@
 }
 
 .music-error {
-  width: 100%;
-  color: #a12626;
+  margin: 12px 0 0;
+  color: #a12642;
+  text-align: center;
+  font-size: 0.9rem;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 480px) {
   .music-player {
-    align-items: stretch;
-    flex-direction: column;
+    padding: 15px;
   }
 
-  .music-controls {
-    min-width: 0;
-    width: 100%;
+  .music-buttons {
+    gap: 7px;
+  }
+
+  .music-buttons button {
+    min-width: 75px;
+    padding: 9px 12px;
+  }
+
+  .seek-controls {
+    gap: 7px;
   }
 }

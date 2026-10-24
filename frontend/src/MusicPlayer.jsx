@@ -1,8 +1,8 @@
 
-import { useRef, useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./MusicPlayer.css";
 
-export default function MusicPlayer() {
+function MusicPlayer() {
   const audioRef = useRef(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -12,87 +12,87 @@ export default function MusicPlayer() {
 
   useEffect(() => {
     const audio = audioRef.current;
+
     if (!audio) return;
 
     const updateTime = () => setCurrentTime(audio.currentTime);
-    const updateDuration = () =>
-      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const updateDuration = () => setDuration(audio.duration || 0);
+    const handlePlay = () => setIsPlaying(true);
+    const handlePause = () => setIsPlaying(false);
+    const handleEnded = () => setIsPlaying(false);
+    const handleError = () =>
+      setError("Unable to load the music file.");
 
     audio.addEventListener("timeupdate", updateTime);
     audio.addEventListener("loadedmetadata", updateDuration);
-    audio.addEventListener("durationchange", updateDuration);
+    audio.addEventListener("play", handlePlay);
+    audio.addEventListener("pause", handlePause);
+    audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
 
     return () => {
       audio.removeEventListener("timeupdate", updateTime);
       audio.removeEventListener("loadedmetadata", updateDuration);
-      audio.removeEventListener("durationchange", updateDuration);
+      audio.removeEventListener("play", handlePlay);
+      audio.removeEventListener("pause", handlePause);
+      audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
     };
   }, []);
 
-  const formatTime = (seconds) => {
-    if (!Number.isFinite(seconds)) return "0:00";
-
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = Math.floor(seconds % 60);
-
-    return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
-  };
-
   const playMusic = async () => {
+    if (!audioRef.current) return;
+
     try {
       setError("");
       await audioRef.current.play();
-      setIsPlaying(true);
     } catch (err) {
-      console.error("Audio playback error:", err);
-      setError("Unable to play the MP3. Check that the file exists.");
-      setIsPlaying(false);
+      setError("Unable to play music. Check that the MP3 file exists.");
+      console.error("Unable to play music:", err);
     }
   };
 
-  const stopMusic = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
+  const pauseMusic = () => {
+    audioRef.current?.pause();
+  };
 
-    audio.pause();
-    audio.currentTime = 0;
+  const stopMusic = () => {
+    if (!audioRef.current) return;
+
+    audioRef.current.pause();
+    audioRef.current.currentTime = 0;
     setCurrentTime(0);
-    setIsPlaying(false);
   };
 
   const seekMusic = (event) => {
-    const audio = audioRef.current;
+    if (!audioRef.current) return;
+
     const newTime = Number(event.target.value);
-
-    if (!audio || !Number.isFinite(audio.duration)) return;
-
-    audio.currentTime = newTime;
+    audioRef.current.currentTime = newTime;
     setCurrentTime(newTime);
   };
 
+  const formatTime = (time) => {
+    if (!Number.isFinite(time)) return "0:00";
+
+    const minutes = Math.floor(time / 60);
+    const seconds = Math.floor(time % 60);
+
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  };
+
   return (
-    <div className="music-player">
+    <section className="music-player">
+      <div className="music-info">
+        <h2>Now Playing</h2>
+        <p>White Rabbit — Jefferson Airplane</p>
+      </div>
+
       <audio
         ref={audioRef}
         src="/audio/white-rabbit.mp3"
         preload="metadata"
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
-        onError={() => setError("Could not load the MP3 file.")}
-        onLoadedMetadata={(event) =>
-          setDuration(
-            Number.isFinite(event.currentTarget.duration)
-              ? event.currentTarget.duration
-              : 0
-          )
-        }
       />
-
-      <div className="music-info">
-        <strong>White Rabbit</strong>
-        <span>Jefferson Airplane</span>
-      </div>
 
       <div className="music-controls">
         <div className="music-buttons">
@@ -101,15 +101,19 @@ export default function MusicPlayer() {
             onClick={playMusic}
             disabled={isPlaying}
           >
-            ▶ Play
+            Play
           </button>
 
           <button
             type="button"
-            onClick={stopMusic}
-            disabled={!isPlaying && currentTime === 0}
+            onClick={pauseMusic}
+            disabled={!isPlaying}
           >
-            ■ Stop
+            Pause
+          </button>
+
+          <button type="button" onClick={stopMusic}>
+            Stop
           </button>
         </div>
 
@@ -124,8 +128,8 @@ export default function MusicPlayer() {
             step="0.1"
             value={Math.min(currentTime, duration || 0)}
             onChange={seekMusic}
+            aria-label="Seek through song"
             disabled={!duration}
-            aria-label="Seek through White Rabbit"
           />
 
           <span>{formatTime(duration)}</span>
@@ -133,6 +137,8 @@ export default function MusicPlayer() {
       </div>
 
       {error && <p className="music-error">{error}</p>}
-    </div>
+    </section>
   );
 }
+
+export default MusicPlayer;
