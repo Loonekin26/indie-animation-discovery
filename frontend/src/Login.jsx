@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-function Login({ onLogin, onSwitchToRegister }) {
+function Login({ onLogin, onSwitchToRegister, onBackToWebsite }) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [message, setMessage] = useState("")
@@ -92,6 +92,13 @@ function Login({ onLogin, onSwitchToRegister }) {
         >
           Don't have an account? Register
         </button>
+		<button
+		  type="button"
+		  className="switch-button"
+		  onClick={onBackToWebsite}
+		>
+		  ← Back to Website
+		</button>
       </div>
     </div>
   )

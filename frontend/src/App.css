@@ -44,6 +44,13 @@ select {
   font-size: 18px;
 }
 
+.header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
 /* Main */
 
 .main-content {
@@ -119,11 +126,13 @@ select {
 }
 
 /* Results */
+
 .results-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+  gap: 12px;
 }
 
 .results-header h2 {
@@ -170,6 +179,7 @@ select {
 .video-info h3 {
   margin-top: 0;
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
 }
 
 .creator {
@@ -182,7 +192,7 @@ select {
   padding: 5px 9px;
   border-radius: 15px;
   background: #e3d0eb;
-  color:  #444;
+  color: #444;
   font-size: 13px;
   margin-bottom: 15px;
 }
@@ -203,6 +213,7 @@ select {
 }
 
 /* No results */
+
 .no-results {
   background: white;
   padding: 40px;
@@ -211,18 +222,39 @@ select {
 }
 
 /* Footer */
+
 .footer {
   background: #c8a2d8;
-  color: #30253a;;
+  color: #30253a;
   text-align: center;
   padding: 20px;
 }
 
 /* Account */
+
 .account-buttons {
   display: flex;
   align-items: center;
   gap: 15px;
+}
+
+.account-button {
+  padding: 10px 14px;
+  border: 1px solid #c8a2d8;
+  border-radius: 6px;
+  background: #f6f1fa;
+  color: #4b315c;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.account-button:hover {
+  background: #e3d0eb;
+}
+
+.welcome-message {
+  color: white;
+  font-weight: bold;
 }
 
 .account-page {
@@ -285,54 +317,6 @@ select {
   background: none;
   color: #80529a;
   cursor: pointer;
-}
-
-/* Tablet */
-@media (max-width: 850px) {
-  .video-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .header h1 {
-    font-size: 30px;
-  }
-}
-
-/*Phone*/
-@media (max-width: 600px) {
-  .header {
-    padding: 30px 15px;
-  }
-
-  .header h1 {
-    font-size: 26px;
-  }
-
-  .header p {
-    font-size: 16px;
-  }
-
-  .main-content {
-    padding: 20px 15px;
-  }
-
-  .controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .control-group {
-    min-width: 0;
-  }
-
-  .video-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .results-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-  }
 }
 
 /* Favorites */
@@ -452,13 +436,120 @@ select {
   background: #f6f1fa;
   color: #4b315c;
   font-weight: bold;
+  cursor: pointer;
 }
 
 .clear-history-button:hover {
   background: #e3d0eb;
 }
 
+/* Pagination */
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  margin: 28px 0;
+  padding: 12px;
+  color: #30253a;
+}
+
+.pagination button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background: #8054ad;
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.pagination button:hover:not(:disabled) {
+  background: #67408f;
+}
+
+.pagination button:disabled {
+  background: #c9bfd3;
+  color: #f7f2fb;
+  cursor: not-allowed;
+}
+
+.pagination span {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Tablet */
+
+@media (max-width: 850px) {
+  .video-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .header h1 {
+    font-size: 30px;
+  }
+
+  .header-top {
+    align-items: flex-start;
+  }
+
+  .account-buttons {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+/* Phone */
+
 @media (max-width: 600px) {
+  .header {
+    padding: 30px 15px;
+  }
+
+  .header h1 {
+    font-size: 26px;
+  }
+
+  .header p {
+    font-size: 16px;
+  }
+
+  .header-top {
+    flex-direction: column;
+  }
+
+  .account-buttons {
+    justify-content: flex-start;
+  }
+
+  .main-content {
+    padding: 20px 15px;
+  }
+
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .control-group {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .video-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .results-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+
   .history-item {
     align-items: stretch;
     flex-direction: column;
@@ -466,5 +557,14 @@ select {
 
   .history-watch-button {
     width: 100%;
+  }
+
+  .pagination {
+    gap: 10px;
+    padding: 12px 0;
+  }
+
+  .pagination button {
+    padding: 9px 12px;
   }
 }

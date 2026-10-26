@@ -61,29 +61,72 @@ const videos = [
 	creator: "VintageCG",
 	category: "experimental",
 	url: "https://www.youtube.com/watch?v=WFoRJ5w2eEM"
-	}
-	/*
+	},
 	{
 	id: 10,
-	title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
-	creator: "VivziePop",
+	title: "THE AMAZING DIGITAL CIRCUS: PILOT",
+	creator: "GLITCH (Gooseworx)",
 	category: "comedy",
-	url: "https://www.youtube.com/watch?v=el_PChGfJN8"
+	url: "https://www.youtube.com/watch?v=HwAPLk_sQ3w"
 	},
 	{
 	id: 11,
-	title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
-	creator: "VivziePop",
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 2: Candy Carrier Chaos!",
+	creator: "GLITCH (Gooseworx)",
 	category: "comedy",
-	url: "https://www.youtube.com/watch?v=el_PChGfJN8"
+	url: "https://www.youtube.com/watch?v=4ofJpOEXrZs"
 	},
 	{
 	id: 12,
-	title: "HELLUVA BOSS - Murder Family // S1: Episode 1",
-	creator: "VivziePop",
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 3: The Mystery Of Mildenhall Manor",
+	creator: "GLITCH (Gooseworx)",
 	category: "comedy",
-	url: "https://www.youtube.com/watch?v=el_PChGfJN8"
-	}*/
+	url: "https://www.youtube.com/watch?v=bKjfw77cxeQ"
+	},
+	{
+	id: 13,
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 4: Fast Food Masquerade",
+	creator: "GLITCH (Gooseworx)",
+	category: "comedy",
+	url: "https://www.youtube.com/watch?v=Q9KWcWKo2T8"
+	},
+	{
+	id: 14,
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 5: Untitled",
+	creator: "GLITCH (Gooseworx)",
+	category: "comedy",
+	url: "https://www.youtube.com/watch?v=L4p2gN2CzsA"
+	},
+	{
+	id: 15,
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 6: They All Get Guns",
+	creator: "GLITCH (Gooseworx)",
+	category: "comedy",
+	url: "https://www.youtube.com/watch?v=mOvhHim78YA"
+	},
+	{
+	id: 16,
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 7: Beach Episode",
+	creator: "GLITCH (Gooseworx)",
+	category: "drama",
+	url: "https://www.youtube.com/watch?v=oaOG1xOk7XY"
+	},
+	{
+	id: 17,
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 8: hjsakldfhl",
+	creator: "GLITCH (Gooseworx)",
+	category: "drama",
+	url: "https://www.youtube.com/watch?v=DMNlzf8PiEM"
+	},
+	{
+	id: 18,
+	title: "THE AMAZING DIGITAL CIRCUS - Ep 9: Remember",
+	creator: "GLITCH (Gooseworx)",
+	category: "drama",
+	url: "https://www.youtube.com/watch?v=PVy-bcTsO8A"
+	}
+	/*d*/
+	
 ]
 
 export default videos

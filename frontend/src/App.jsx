@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import Register from "./Register"
 import Login from "./Login"
-import MusicPlayer from "./MusicPlayer";
+import MusicPlayer from "./MusicPlayer"
 import "./App.css"
 
 const API_URL = "http://localhost:5000"
+const VIDEOS_PER_PAGE = 9
 
 function App() {
   const [videos, setVideos] = useState([])
@@ -14,6 +15,9 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [accountPage, setAccountPage] = useState(null)
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1)
 
   const [currentUser, setCurrentUser] = useState(() => {
     const savedUser = localStorage.getItem("user")
@@ -38,7 +42,7 @@ function App() {
   const [watchHistory, setWatchHistory] = useState([])
   const [historyError, setHistoryError] = useState("")
 
-  // Load all videos
+  // Load all videos from the existing backend API
   useEffect(() => {
     const loadVideos = async () => {
       try {
@@ -65,6 +69,11 @@ function App() {
 
     loadVideos()
   }, [])
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [category, searchText, showFavorites])
 
   // Load the current user's favorites
   useEffect(() => {
@@ -178,6 +187,43 @@ function App() {
     setFavoriteError("")
     setHistoryError("")
     setAccountPage(null)
+    setCurrentPage(1)
+  }
+
+  // Record a video opening in watch history
+  const recordWatch = async (video) => {
+    if (!currentUser?.id) return
+
+    try {
+      const response = await fetch(`${API_URL}/api/history`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          userId: currentUser.id,
+          videoId: video.id,
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Failed to record watch history.")
+      }
+
+      const historyResponse = await fetch(
+        `${API_URL}/api/history/${currentUser.id}`
+      )
+
+      if (!historyResponse.ok) {
+        throw new Error("Failed to refresh watch history.")
+      }
+
+      setWatchHistory(await historyResponse.json())
+      setHistoryError("")
+    } catch (err) {
+      console.error("Record watch error:", err)
+      setHistoryError("Unable to update watch history.")
+    }
   }
 
   // Open a random video without immediately repeating it
@@ -204,8 +250,6 @@ function App() {
       choices[Math.floor(Math.random() * choices.length)]
 
     setLastVideoId(selectedVideo.id)
-
-    // Record the video if a user is logged in
     recordWatch(selectedVideo)
 
     window.open(
@@ -314,42 +358,6 @@ function App() {
     }
   }
 
-  // Record a video opening in watch history
-  const recordWatch = async (video) => {
-    if (!currentUser?.id) return
-
-    try {
-      const response = await fetch(`${API_URL}/api/history`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          userId: currentUser.id,
-          videoId: video.id,
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error("Failed to record watch history.")
-      }
-
-      const historyResponse = await fetch(
-        `${API_URL}/api/history/${currentUser.id}`
-      )
-
-      if (!historyResponse.ok) {
-        throw new Error("Failed to refresh watch history.")
-      }
-
-      setWatchHistory(await historyResponse.json())
-      setHistoryError("")
-    } catch (err) {
-      console.error("Record watch error:", err)
-      setHistoryError("Unable to update watch history.")
-    }
-  }
-
   // Clear watch history
   const clearHistory = async () => {
     if (!currentUser?.id) return
@@ -398,11 +406,24 @@ function App() {
     return matchesCategory && matchesSearch && matchesFavorites
   })
 
+  // Pagination: calculate the number of pages and visible videos
+  const totalPages = Math.ceil(
+    filteredVideos.length / VIDEOS_PER_PAGE
+  )
+
+  const startIndex = (currentPage - 1) * VIDEOS_PER_PAGE
+
+  const paginatedVideos = filteredVideos.slice(
+    startIndex,
+    startIndex + VIDEOS_PER_PAGE
+  )
+
   // Account pages
   if (accountPage === "register") {
     return (
       <Register
         onSwitchToLogin={() => setAccountPage("login")}
+		onBackToWebsite={() => setAccountPage(null)}
       />
     )
   }
@@ -412,6 +433,7 @@ function App() {
       <Login
         onLogin={handleLogin}
         onSwitchToRegister={() => setAccountPage("register")}
+		onBackToWebsite={() => setAccountPage(null)}
       />
     )
   }
@@ -467,7 +489,9 @@ function App() {
           </div>
         </div>
       </header>
-	  <MusicPlayer />
+
+      <MusicPlayer />
+
       <main className="main-content">
         {favoriteError && (
           <p className="favorite-error">{favoriteError}</p>
@@ -588,104 +612,148 @@ function App() {
               </p>
             </div>
           ) : (
-            <div className="video-grid">
-              {filteredVideos.map((video) => {
-                const isFavorite = favorites.some(
-                  (favorite) => favorite.id === video.id
-                )
+            <>
+              <div className="video-grid">
+                {paginatedVideos.map((video) => {
+                  const isFavorite = favorites.some(
+                    (favorite) => favorite.id === video.id
+                  )
 
-                const videoRating = ratings[video.id]
+                  const videoRating = ratings[video.id]
 
-                return (
-                  <article
-                    className="video-card"
-                    key={video.id}
-                  >
-                    <div className="video-image">
-                      <img
-                        src={`/images/${video.image}`}
-                        alt={video.title}
-                        onError={(event) => {
-                          event.currentTarget.style.display = "none"
-                        }}
-                      />
-                    </div>
-
-                    <div className="video-info">
-                      <button
-                        type="button"
-                        className={`favorite-button ${
-                          isFavorite ? "is-favorite" : ""
-                        }`}
-                        onClick={() => toggleFavorite(video)}
-                        aria-label={
-                          isFavorite
-                            ? "Remove from favorites"
-                            : "Add to favorites"
-                        }
-                      >
-                        {isFavorite
-                          ? "♥ Remove Favorite"
-                          : "♡ Add to Favorites"}
-                      </button>
-
-                      <div className="rating-section">
-                        <p className="rating-average">
-                          Average rating:{" "}
-                          {videoRating?.ratingCount > 0
-                            ? `${videoRating.averageRating} / 5`
-                            : "Not rated yet"}
-
-                          {videoRating?.ratingCount > 0 &&
-                            ` (${videoRating.ratingCount} ratings)`}
-                        </p>
-
-                        <label htmlFor={`rating-${video.id}`}>
-                          Your rating
-                        </label>
-
-                        <select
-                          id={`rating-${video.id}`}
-                          value={videoRating?.userRating ?? ""}
-                          onChange={(event) =>
-                            rateVideo(
-                              video,
-                              Number(event.target.value)
-                            )
-                          }
-                        >
-                          <option value="" disabled>
-                            Select a rating
-                          </option>
-                          <option value="1">1 star</option>
-                          <option value="2">2 stars</option>
-                          <option value="3">3 stars</option>
-                          <option value="4">4 stars</option>
-                          <option value="5">5 stars</option>
-                        </select>
+                  return (
+                    <article
+                      className="video-card"
+                      key={video.id}
+                    >
+                      <div className="video-image">
+                        <img
+							src={
+							  video.image && video.image.trim() !== ""
+								? video.image.startsWith("http")
+								  ? video.image
+								  : `/images/${video.image}`
+								: `https://img.youtube.com/vi/${new URL(video.url).searchParams.get("v")}/hqdefault.jpg`
+							}
+							alt={`${video.title} thumbnail`}
+							onError={(event) => {
+							  event.currentTarget.style.display = "none"
+                          }}
+                        />
                       </div>
 
-                      <h3>{video.title}</h3>
-                      <p className="creator">{video.creator}</p>
+                      <div className="video-info">
+                        <button
+                          type="button"
+                          className={`favorite-button ${
+                            isFavorite ? "is-favorite" : ""
+                          }`}
+                          onClick={() => toggleFavorite(video)}
+                          aria-label={
+                            isFavorite
+                              ? "Remove from favorites"
+                              : "Add to favorites"
+                          }
+                        >
+                          {isFavorite
+                            ? "♥ Remove Favorite"
+                            : "♡ Add to Favorites"}
+                        </button>
 
-                      <span className="category">
-                        {video.category}
-                      </span>
+                        <div className="rating-section">
+                          <p className="rating-average">
+                            Average rating:{" "}
+                            {videoRating?.ratingCount > 0
+                              ? `${videoRating.averageRating} / 5`
+                              : "Not rated yet"}
 
-                      <a
-                        className="watch-button"
-                        href={video.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => recordWatch(video)}
-                      >
-                        Watch on YouTube
-                      </a>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
+                            {videoRating?.ratingCount > 0 &&
+                              ` (${videoRating.ratingCount} ratings)`}
+                          </p>
+
+                          <label htmlFor={`rating-${video.id}`}>
+                            Your rating
+                          </label>
+
+                          <select
+                            id={`rating-${video.id}`}
+                            value={videoRating?.userRating ?? ""}
+                            onChange={(event) =>
+                              rateVideo(
+                                video,
+                                Number(event.target.value)
+                              )
+                            }
+                          >
+                            <option value="" disabled>
+                              Select a rating
+                            </option>
+                            <option value="1">1 star</option>
+                            <option value="2">2 stars</option>
+                            <option value="3">3 stars</option>
+                            <option value="4">4 stars</option>
+                            <option value="5">5 stars</option>
+                          </select>
+                        </div>
+
+                        <h3>{video.title}</h3>
+                        <p className="creator">{video.creator}</p>
+
+                        <span className="category">
+                          {video.category}
+                        </span>
+
+                        <a
+                          className="watch-button"
+                          href={video.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => recordWatch(video)}
+                        >
+                          Watch on YouTube
+                        </a>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+
+              {/* Pagination controls */}
+              {totalPages > 1 && (
+                <nav
+                  className="pagination"
+                  aria-label="Video pages"
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.max(1, page - 1)
+                      )
+                    }
+                    disabled={currentPage === 1}
+                  >
+                    Previous
+                  </button>
+
+                  <span aria-live="polite">
+                    Page {currentPage} of {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCurrentPage((page) =>
+                        Math.min(totalPages, page + 1)
+                      )
+                    }
+                    disabled={currentPage === totalPages}
+                  >
+                    Next
+                  </button>
+                </nav>
+              )}
+            </>
           )}
         </section>
 

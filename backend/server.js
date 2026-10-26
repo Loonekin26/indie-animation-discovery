@@ -11,19 +11,23 @@ const PORT = 5000;
 
 // Development configuration.
 // Move JWT_SECRET to an environment variable before deployment.
-const JWT_SECRET = process.env.JWT_SECRET || "change-this-development-secret";
+const JWT_SECRET =
+    process.env.JWT_SECRET || "change-this-development-secret";
 
 app.use(cors());
 app.use(express.json());
 
 // Always use the database located in this backend folder.
-const db = new sqlite3.Database(path.join(__dirname, "videos.db"), (error) => {
-    if (error) {
-        console.error("Database connection error:", error.message);
-    } else {
-        console.log("Connected to the SQLite database.");
+const db = new sqlite3.Database(
+    path.join(__dirname, "videos.db"),
+    (error) => {
+        if (error) {
+            console.error("Database connection error:", error.message);
+        } else {
+            console.log("Connected to the SQLite database.");
+        }
     }
-});
+);
 
 // --------------------------------------------------
 // DATABASE TABLES
@@ -150,12 +154,16 @@ function checkAdminRequest(userId, res, callback) {
     requireAdmin(userId, (error, isAdmin) => {
         if (error) {
             console.error("Administrator check error:", error.message);
-            res.status(500).json({ error: "Could not verify administrator access." });
+            res.status(500).json({
+                error: "Could not verify administrator access."
+            });
             return;
         }
 
         if (!isAdmin) {
-            res.status(403).json({ error: "Administrator access required." });
+            res.status(403).json({
+                error: "Administrator access required."
+            });
             return;
         }
 
@@ -176,11 +184,15 @@ app.get("/", (req, res) => {
 // --------------------------------------------------
 
 // Get every video.
+// Ascending IDs keep the original nine videos on page 1
+// and the TADC episodes on page 2 when there are 18 videos.
 app.get("/api/videos", (req, res) => {
-    db.all("SELECT * FROM videos ORDER BY id DESC", [], (error, rows) => {
+    db.all("SELECT * FROM videos ORDER BY id ASC", [], (error, rows) => {
         if (error) {
             console.error("Get videos error:", error.message);
-            return res.status(500).json({ error: "Could not load videos." });
+            return res.status(500).json({
+                error: "Could not load videos."
+            });
         }
 
         res.json(rows);
@@ -206,12 +218,17 @@ app.post("/api/register", async (req, res) => {
         db.run(
             `INSERT INTO users (username, email, password)
              VALUES (?, ?, ?)`,
-            [username.trim(), email.trim().toLowerCase(), hashedPassword],
+            [
+                username.trim(),
+                email.trim().toLowerCase(),
+                hashedPassword
+            ],
             function (error) {
                 if (error) {
                     if (error.message.includes("UNIQUE")) {
                         return res.status(409).json({
-                            error: "That username or email is already registered."
+                            error:
+                                "That username or email is already registered."
                         });
                     }
 
@@ -233,7 +250,9 @@ app.post("/api/register", async (req, res) => {
         );
     } catch (error) {
         console.error("Password hashing error:", error.message);
-        res.status(500).json({ error: "Could not create the account." });
+        res.status(500).json({
+            error: "Could not create the account."
+        });
     }
 });
 
@@ -252,7 +271,9 @@ app.post("/api/login", (req, res) => {
         async (error, user) => {
             if (error) {
                 console.error("Login database error:", error.message);
-                return res.status(500).json({ error: "Login failed." });
+                return res.status(500).json({
+                    error: "Login failed."
+                });
             }
 
             if (!user) {
@@ -290,7 +311,9 @@ app.post("/api/login", (req, res) => {
                 });
             } catch (compareError) {
                 console.error("Login error:", compareError.message);
-                res.status(500).json({ error: "Login failed." });
+                res.status(500).json({
+                    error: "Login failed."
+                });
             }
         }
     );
@@ -304,7 +327,9 @@ app.get("/api/users", (req, res) => {
         (error, rows) => {
             if (error) {
                 console.error("Get users error:", error.message);
-                return res.status(500).json({ error: "Could not load users." });
+                return res.status(500).json({
+                    error: "Could not load users."
+                });
             }
 
             res.json(rows);
@@ -321,7 +346,9 @@ app.get("/api/favorites/:userId", (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
-        return res.status(400).json({ error: "Invalid user ID." });
+        return res.status(400).json({
+            error: "Invalid user ID."
+        });
     }
 
     const sql = `
@@ -335,7 +362,9 @@ app.get("/api/favorites/:userId", (req, res) => {
     db.all(sql, [userId], (error, rows) => {
         if (error) {
             console.error("Get favorites error:", error.message);
-            return res.status(500).json({ error: "Could not load favorites." });
+            return res.status(500).json({
+                error: "Could not load favorites."
+            });
         }
 
         res.json(rows);
@@ -358,7 +387,9 @@ app.post("/api/favorites", (req, res) => {
         function (error) {
             if (error) {
                 console.error("Add favorite error:", error.message);
-                return res.status(500).json({ error: "Could not add favorite." });
+                return res.status(500).json({
+                    error: "Could not add favorite."
+                });
             }
 
             res.json({
@@ -376,7 +407,9 @@ app.delete("/api/favorites/:userId/:videoId", (req, res) => {
     const videoId = Number(req.params.videoId);
 
     if (!isValidUserId(userId) || !isValidUserId(videoId)) {
-        return res.status(400).json({ error: "Invalid user ID or video ID." });
+        return res.status(400).json({
+            error: "Invalid user ID or video ID."
+        });
     }
 
     db.run(
@@ -390,7 +423,9 @@ app.delete("/api/favorites/:userId/:videoId", (req, res) => {
                 });
             }
 
-            res.json({ message: "Favorite removed successfully." });
+            res.json({
+                message: "Favorite removed successfully."
+            });
         }
     );
 });
@@ -402,10 +437,14 @@ app.delete("/api/favorites/:userId/:videoId", (req, res) => {
 // Get average rating, number of ratings, and the current user's rating.
 app.get("/api/ratings/:videoId", (req, res) => {
     const videoId = Number(req.params.videoId);
-    const userId = req.query.userId ? Number(req.query.userId) : null;
+    const userId = req.query.userId
+        ? Number(req.query.userId)
+        : null;
 
     if (!isValidUserId(videoId)) {
-        return res.status(400).json({ error: "Invalid video ID." });
+        return res.status(400).json({
+            error: "Invalid video ID."
+        });
     }
 
     const sql = `
@@ -420,7 +459,9 @@ app.get("/api/ratings/:videoId", (req, res) => {
     db.get(sql, [userId, videoId], (error, row) => {
         if (error) {
             console.error("Get ratings error:", error.message);
-            return res.status(500).json({ error: "Could not load ratings." });
+            return res.status(500).json({
+                error: "Could not load ratings."
+            });
         }
 
         res.json({
@@ -444,7 +485,8 @@ app.post("/api/ratings", (req, res) => {
         numericRating > 5
     ) {
         return res.status(400).json({
-            error: "Provide valid user and video IDs and a rating from 1 to 5."
+            error:
+                "Provide valid user and video IDs and a rating from 1 to 5."
         });
     }
 
@@ -462,10 +504,14 @@ app.post("/api/ratings", (req, res) => {
         (error) => {
             if (error) {
                 console.error("Save rating error:", error.message);
-                return res.status(500).json({ error: "Could not save rating." });
+                return res.status(500).json({
+                    error: "Could not save rating."
+                });
             }
 
-            res.json({ message: "Rating saved successfully." });
+            res.json({
+                message: "Rating saved successfully."
+            });
         }
     );
 });
@@ -479,7 +525,9 @@ app.get("/api/history/:userId", (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
-        return res.status(400).json({ error: "Invalid user ID." });
+        return res.status(400).json({
+            error: "Invalid user ID."
+        });
     }
 
     const sql = `
@@ -527,7 +575,9 @@ app.post("/api/history", (req, res) => {
                 });
             }
 
-            res.status(201).json({ message: "Watch history updated." });
+            res.status(201).json({
+                message: "Watch history updated."
+            });
         }
     );
 });
@@ -537,7 +587,9 @@ app.delete("/api/history/:userId", (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
-        return res.status(400).json({ error: "Invalid user ID." });
+        return res.status(400).json({
+            error: "Invalid user ID."
+        });
     }
 
     db.run(
@@ -551,7 +603,9 @@ app.delete("/api/history/:userId", (req, res) => {
                 });
             }
 
-            res.json({ message: "Watch history cleared." });
+            res.json({
+                message: "Watch history cleared."
+            });
         }
     );
 });
@@ -566,7 +620,9 @@ app.get("/api/recommendations/:userId", (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
-        return res.status(400).json({ error: "Invalid user ID." });
+        return res.status(400).json({
+            error: "Invalid user ID."
+        });
     }
 
     const sql = `
@@ -637,7 +693,9 @@ app.get("/api/admin/check/:userId", (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
-        return res.status(400).json({ error: "Invalid user ID." });
+        return res.status(400).json({
+            error: "Invalid user ID."
+        });
     }
 
     requireAdmin(userId, (error, isAdmin) => {
@@ -657,9 +715,15 @@ app.post("/api/admin/videos", (req, res) => {
     const { userId, title, creator, category, url, image } = req.body;
 
     checkAdminRequest(userId, res, () => {
-        if (!title?.trim() || !creator?.trim() || !category?.trim() || !url?.trim()) {
+        if (
+            !title?.trim() ||
+            !creator?.trim() ||
+            !category?.trim() ||
+            !url?.trim()
+        ) {
             return res.status(400).json({
-                error: "Title, creator, category, and YouTube URL are required."
+                error:
+                    "Title, creator, category, and YouTube URL are required."
             });
         }
 
@@ -686,7 +750,9 @@ app.post("/api/admin/videos", (req, res) => {
             function (error) {
                 if (error) {
                     console.error("Admin add video error:", error.message);
-                    return res.status(500).json({ error: "Could not add video." });
+                    return res.status(500).json({
+                        error: "Could not add video."
+                    });
                 }
 
                 res.status(201).json({
@@ -704,13 +770,21 @@ app.put("/api/admin/videos/:videoId", (req, res) => {
     const { userId, title, creator, category, url, image } = req.body;
 
     if (!isValidUserId(videoId)) {
-        return res.status(400).json({ error: "Invalid video ID." });
+        return res.status(400).json({
+            error: "Invalid video ID."
+        });
     }
 
     checkAdminRequest(userId, res, () => {
-        if (!title?.trim() || !creator?.trim() || !category?.trim() || !url?.trim()) {
+        if (
+            !title?.trim() ||
+            !creator?.trim() ||
+            !category?.trim() ||
+            !url?.trim()
+        ) {
             return res.status(400).json({
-                error: "Title, creator, category, and YouTube URL are required."
+                error:
+                    "Title, creator, category, and YouTube URL are required."
             });
         }
 
@@ -739,14 +813,20 @@ app.put("/api/admin/videos/:videoId", (req, res) => {
             function (error) {
                 if (error) {
                     console.error("Admin edit video error:", error.message);
-                    return res.status(500).json({ error: "Could not update video." });
+                    return res.status(500).json({
+                        error: "Could not update video."
+                    });
                 }
 
                 if (this.changes === 0) {
-                    return res.status(404).json({ error: "Video not found." });
+                    return res.status(404).json({
+                        error: "Video not found."
+                    });
                 }
 
-                res.json({ message: "Video updated successfully." });
+                res.json({
+                    message: "Video updated successfully."
+                });
             }
         );
     });
@@ -758,14 +838,21 @@ app.delete("/api/admin/videos/:videoId", (req, res) => {
     const userId = Number(req.query.userId);
 
     if (!isValidUserId(videoId)) {
-        return res.status(400).json({ error: "Invalid video ID." });
+        return res.status(400).json({
+            error: "Invalid video ID."
+        });
     }
 
     checkAdminRequest(userId, res, () => {
         db.run("BEGIN TRANSACTION", (beginError) => {
             if (beginError) {
-                console.error("Delete transaction error:", beginError.message);
-                return res.status(500).json({ error: "Could not delete video." });
+                console.error(
+                    "Delete transaction error:",
+                    beginError.message
+                );
+                return res.status(500).json({
+                    error: "Could not delete video."
+                });
             }
 
             const deletions = [
@@ -781,12 +868,15 @@ app.delete("/api/admin/videos/:videoId", (req, res) => {
                         if (commitError) {
                             return db.run("ROLLBACK", () => {
                                 res.status(500).json({
-                                    error: "Could not complete video deletion."
+                                    error:
+                                        "Could not complete video deletion."
                                 });
                             });
                         }
 
-                        res.json({ message: "Video deleted successfully." });
+                        res.json({
+                            message: "Video deleted successfully."
+                        });
                     });
 
                     return;
@@ -805,9 +895,14 @@ app.delete("/api/admin/videos/:videoId", (req, res) => {
                         });
                     }
 
-                    if (index === deletions.length - 1 && this.changes === 0) {
+                    if (
+                        index === deletions.length - 1 &&
+                        this.changes === 0
+                    ) {
                         return db.run("ROLLBACK", () => {
-                            res.status(404).json({ error: "Video not found." });
+                            res.status(404).json({
+                                error: "Video not found."
+                            });
                         });
                     }
 
@@ -820,62 +915,69 @@ app.delete("/api/admin/videos/:videoId", (req, res) => {
     });
 });
 
-// Check whether stored YouTube URLs have publicly accessible video metadata.
+// Check whether stored YouTube URLs have publicly accessible metadata.
 // This checks YouTube's oEmbed response; it does not guarantee playback.
 app.post("/api/admin/check-links", async (req, res) => {
     const { userId } = req.body;
 
     checkAdminRequest(userId, res, async () => {
-        db.all("SELECT id, title, url FROM videos ORDER BY id", [], async (error, rows) => {
-            if (error) {
-                console.error("Load links error:", error.message);
-                return res.status(500).json({ error: "Could not load video links." });
+        db.all(
+            "SELECT id, title, url FROM videos ORDER BY id",
+            [],
+            async (error, rows) => {
+                if (error) {
+                    console.error("Load links error:", error.message);
+                    return res.status(500).json({
+                        error: "Could not load video links."
+                    });
+                }
+
+                const results = await Promise.all(
+                    rows.map(async (video) => {
+                        if (!isValidYouTubeUrl(video.url)) {
+                            return {
+                                id: video.id,
+                                title: video.title,
+                                url: video.url,
+                                working: false,
+                                reason: "Invalid YouTube URL format."
+                            };
+                        }
+
+                        try {
+                            const oembedUrl =
+                                "https://www.youtube.com/oembed?format=json&url=" +
+                                encodeURIComponent(video.url);
+
+                            const response = await fetch(oembedUrl, {
+                                signal: AbortSignal.timeout(8000)
+                            });
+
+                            return {
+                                id: video.id,
+                                title: video.title,
+                                url: video.url,
+                                working: response.ok,
+                                reason: response.ok
+                                    ? "YouTube returned video metadata."
+                                    : "YouTube could not return public video metadata."
+                            };
+                        } catch {
+                            return {
+                                id: video.id,
+                                title: video.title,
+                                url: video.url,
+                                working: false,
+                                reason:
+                                    "Could not check the URL. It may be unavailable or the request failed."
+                            };
+                        }
+                    })
+                );
+
+                res.json(results);
             }
-
-            const results = await Promise.all(
-                rows.map(async (video) => {
-                    if (!isValidYouTubeUrl(video.url)) {
-                        return {
-                            id: video.id,
-                            title: video.title,
-                            url: video.url,
-                            working: false,
-                            reason: "Invalid YouTube URL format."
-                        };
-                    }
-
-                    try {
-                        const oembedUrl =
-                            "https://www.youtube.com/oembed?format=json&url=" +
-                            encodeURIComponent(video.url);
-
-                        const response = await fetch(oembedUrl, {
-                            signal: AbortSignal.timeout(8000)
-                        });
-
-                        return {
-                            id: video.id,
-                            title: video.title,
-                            url: video.url,
-                            working: response.ok,
-                            reason: response.ok
-                                ? "YouTube returned video metadata."
-                                : "YouTube could not return public video metadata."
-                        };
-                    } catch {
-                        return {
-                            id: video.id,
-                            title: video.title,
-                            url: video.url,
-                            working: false,
-                            reason: "Could not check the URL. It may be unavailable or the request failed."
-                        };
-                    }
-                })
-            );
-
-            res.json(results);
-        });
+        );
     });
 });
 
@@ -887,15 +989,17 @@ app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
 });
 
-
 // --------------------------------------------------
 // DELETE USER
 // --------------------------------------------------
+
 app.delete("/api/users/:id", (req, res) => {
     const userId = Number(req.params.id);
 
     if (!Number.isInteger(userId) || userId <= 0) {
-        return res.status(400).json({ error: "Invalid user ID." });
+        return res.status(400).json({
+            error: "Invalid user ID."
+        });
     }
 
     db.serialize(() => {
@@ -920,7 +1024,8 @@ app.delete("/api/users/:id", (req, res) => {
                         if (error) {
                             return db.run("ROLLBACK", () => {
                                 res.status(500).json({
-                                    error: "Could not complete deletion."
+                                    error:
+                                        "Could not complete deletion."
                                 });
                             });
                         }
