@@ -1,3 +1,4 @@
+// App.jsx
 import { useEffect, useState } from "react"
 import Register from "./Register"
 import Login from "./Login"
@@ -423,7 +424,7 @@ function App() {
     return (
       <Register
         onSwitchToLogin={() => setAccountPage("login")}
-		onBackToWebsite={() => setAccountPage(null)}
+        onBackToWebsite={() => setAccountPage(null)}
       />
     )
   }
@@ -433,402 +434,422 @@ function App() {
       <Login
         onLogin={handleLogin}
         onSwitchToRegister={() => setAccountPage("register")}
-		onBackToWebsite={() => setAccountPage(null)}
+        onBackToWebsite={() => setAccountPage(null)}
       />
     )
   }
 
   return (
-    <div className="app">
-      <header className="header">
-        <div className="header-content">
-          <div className="header-top">
-            <div>
-              <h1>Indie Animation Discovery</h1>
-              <p>
-                Discover independent animations from creators
-                around the world.
-              </p>
-            </div>
+    <div className="website-layout">
 
-            <div className="account-buttons">
-              {currentUser ? (
-                <>
-                  <span className="welcome-message">
-                    Welcome, {currentUser.username}!
-                  </span>
+      {/* Left-side image */}
+      <aside className="side-image left-image">
+        <img
+          src="/Falling(A).jpg"
+          alt="Falling animation artwork - left"
+        />
+      </aside>
 
-                  <button
-                    type="button"
-                    className="account-button"
-                    onClick={handleLogout}
-                  >
-                    Log Out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="account-button"
-                    onClick={() => setAccountPage("login")}
-                  >
-                    Log In
-                  </button>
+      {/* Main website content */}
+      <div className="app">
+        <header className="header">
+          <div className="header-content">
+            <div className="header-top">
+              <div>
+                <h1>Indie Animation Discovery</h1>
+                <p>
+                  Discover independent animations from creators
+                  around the world.
+                </p>
+              </div>
 
-                  <button
-                    type="button"
-                    className="account-button"
-                    onClick={() => setAccountPage("register")}
-                  >
-                    Create Account
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+              <div className="account-buttons">
+                {currentUser ? (
+                  <>
+                    <span className="welcome-message">
+                      Welcome, {currentUser.username}!
+                    </span>
 
-      <MusicPlayer />
-
-      <main className="main-content">
-        {favoriteError && (
-          <p className="favorite-error">{favoriteError}</p>
-        )}
-
-        <section className="discovery-controls">
-          <h2>Discover an Animation</h2>
-
-          <div className="controls">
-            <div className="control-group">
-              <label htmlFor="search">
-                Search animations
-              </label>
-
-              <input
-                id="search"
-                type="text"
-                placeholder="Search title, creator, or category..."
-                value={searchText}
-                onChange={(event) =>
-                  setSearchText(event.target.value)
-                }
-              />
-            </div>
-
-            <div className="control-group">
-              <label htmlFor="category">
-                Filter by category
-              </label>
-
-              <select
-                id="category"
-                value={category}
-                onChange={(event) =>
-                  setCategory(event.target.value)
-                }
-              >
-                <option value="all">All Categories</option>
-
-                {categories.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              className={`favorites-filter ${
-                showFavorites ? "active" : ""
-              }`}
-              onClick={() => {
-                setShowFavorites((previous) => !previous)
-                setShowHistory(false)
-              }}
-            >
-              {showFavorites
-                ? "Show All Videos"
-                : "Show Favorites"}
-            </button>
-
-            <button
-              type="button"
-              className={`favorites-filter ${
-                showHistory ? "active" : ""
-              }`}
-              onClick={() => {
-                setShowHistory((previous) => !previous)
-                setShowFavorites(false)
-              }}
-            >
-              {showHistory
-                ? "Hide Watch History"
-                : "Watch History"}
-            </button>
-
-            <button
-              type="button"
-              className="random-button"
-              onClick={randomVideo}
-            >
-              Random Video
-            </button>
-          </div>
-        </section>
-
-        <section className="results-section">
-          <div className="results-header">
-            <h2>
-              {showFavorites
-                ? "My Favorite Animations"
-                : "Available Animations"}
-            </h2>
-
-            <span>
-              {filteredVideos.length} video
-              {filteredVideos.length !== 1 ? "s" : ""}
-            </span>
-          </div>
-
-          {loading ? (
-            <div className="no-results">
-              <p>Loading animations...</p>
-            </div>
-          ) : error ? (
-            <div className="no-results">
-              <p>{error}</p>
-            </div>
-          ) : filteredVideos.length === 0 ? (
-            <div className="no-results">
-              <p>
-                {showFavorites
-                  ? currentUser
-                    ? "You have no matching favorites yet. Add a video using the favorite button."
-                    : "Please log in to view your favorites."
-                  : "No animations match your search."}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="video-grid">
-                {paginatedVideos.map((video) => {
-                  const isFavorite = favorites.some(
-                    (favorite) => favorite.id === video.id
-                  )
-
-                  const videoRating = ratings[video.id]
-
-                  return (
-                    <article
-                      className="video-card"
-                      key={video.id}
+                    <button
+                      type="button"
+                      className="account-button"
+                      onClick={handleLogout}
                     >
-                      <div className="video-image">
-                        <img
-							src={
-							  video.image && video.image.trim() !== ""
-								? video.image.startsWith("http")
-								  ? video.image
-								  : `/images/${video.image}`
-								: `https://img.youtube.com/vi/${new URL(video.url).searchParams.get("v")}/hqdefault.jpg`
-							}
-							alt={`${video.title} thumbnail`}
-							onError={(event) => {
-							  event.currentTarget.style.display = "none"
-                          }}
-                        />
-                      </div>
+                      Log Out
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="account-button"
+                      onClick={() => setAccountPage("login")}
+                    >
+                      Log In
+                    </button>
 
-                      <div className="video-info">
-                        <button
-                          type="button"
-                          className={`favorite-button ${
-                            isFavorite ? "is-favorite" : ""
-                          }`}
-                          onClick={() => toggleFavorite(video)}
-                          aria-label={
-                            isFavorite
-                              ? "Remove from favorites"
-                              : "Add to favorites"
-                          }
-                        >
-                          {isFavorite
-                            ? "♥ Remove Favorite"
-                            : "♡ Add to Favorites"}
-                        </button>
+                    <button
+                      type="button"
+                      className="account-button"
+                      onClick={() => setAccountPage("register")}
+                    >
+                      Create Account
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
 
-                        <div className="rating-section">
-                          <p className="rating-average">
-                            Average rating:{" "}
-                            {videoRating?.ratingCount > 0
-                              ? `${videoRating.averageRating} / 5`
-                              : "Not rated yet"}
+        <MusicPlayer />
 
-                            {videoRating?.ratingCount > 0 &&
-                              ` (${videoRating.ratingCount} ratings)`}
-                          </p>
+        <main className="main-content">
+          {favoriteError && (
+            <p className="favorite-error">{favoriteError}</p>
+          )}
 
-                          <label htmlFor={`rating-${video.id}`}>
-                            Your rating
-                          </label>
+          <section className="discovery-controls">
+            <h2>Discover an Animation</h2>
 
-                          <select
-                            id={`rating-${video.id}`}
-                            value={videoRating?.userRating ?? ""}
-                            onChange={(event) =>
-                              rateVideo(
-                                video,
-                                Number(event.target.value)
-                              )
-                            }
-                          >
-                            <option value="" disabled>
-                              Select a rating
-                            </option>
-                            <option value="1">1 star</option>
-                            <option value="2">2 stars</option>
-                            <option value="3">3 stars</option>
-                            <option value="4">4 stars</option>
-                            <option value="5">5 stars</option>
-                          </select>
-                        </div>
+            <div className="controls">
+              <div className="control-group">
+                <label htmlFor="search">
+                  Search animations
+                </label>
 
-                        <h3>{video.title}</h3>
-                        <p className="creator">{video.creator}</p>
-
-                        <span className="category">
-                          {video.category}
-                        </span>
-
-                        <a
-                          className="watch-button"
-                          href={video.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={() => recordWatch(video)}
-                        >
-                          Watch on YouTube
-                        </a>
-                      </div>
-                    </article>
-                  )
-                })}
+                <input
+                  id="search"
+                  type="text"
+                  placeholder="Search title, creator, or category..."
+                  value={searchText}
+                  onChange={(event) =>
+                    setSearchText(event.target.value)
+                  }
+                />
               </div>
 
-              {/* Pagination controls */}
-              {totalPages > 1 && (
-                <nav
-                  className="pagination"
-                  aria-label="Video pages"
+              <div className="control-group">
+                <label htmlFor="category">
+                  Filter by category
+                </label>
+
+                <select
+                  id="category"
+                  value={category}
+                  onChange={(event) =>
+                    setCategory(event.target.value)
+                  }
                 >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCurrentPage((page) =>
-                        Math.max(1, page - 1)
-                      )
-                    }
-                    disabled={currentPage === 1}
-                  >
-                    Previous
-                  </button>
+                  <option value="all">All Categories</option>
 
-                  <span aria-live="polite">
-                    Page {currentPage} of {totalPages}
-                  </span>
+                  {categories.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCurrentPage((page) =>
-                        Math.min(totalPages, page + 1)
-                      )
-                    }
-                    disabled={currentPage === totalPages}
-                  >
-                    Next
-                  </button>
-                </nav>
-              )}
-            </>
-          )}
-        </section>
+              <button
+                type="button"
+                className={`favorites-filter ${
+                  showFavorites ? "active" : ""
+                }`}
+                onClick={() => {
+                  setShowFavorites((previous) => !previous)
+                  setShowHistory(false)
+                }}
+              >
+                {showFavorites
+                  ? "Show All Videos"
+                  : "Show Favorites"}
+              </button>
 
-        {showHistory && (
-          <section className="history-section">
+              <button
+                type="button"
+                className={`favorites-filter ${
+                  showHistory ? "active" : ""
+                }`}
+                onClick={() => {
+                  setShowHistory((previous) => !previous)
+                  setShowFavorites(false)
+                }}
+              >
+                {showHistory
+                  ? "Hide Watch History"
+                  : "Watch History"}
+              </button>
+
+              <button
+                type="button"
+                className="random-button"
+                onClick={randomVideo}
+              >
+                Random Video
+              </button>
+            </div>
+          </section>
+
+          <section className="results-section">
             <div className="results-header">
-              <h2>Recently Watched</h2>
+              <h2>
+                {showFavorites
+                  ? "My Favorite Animations"
+                  : "Available Animations"}
+              </h2>
 
-              {currentUser?.id &&
-                watchHistory.length > 0 && (
-                  <button
-                    type="button"
-                    className="clear-history-button"
-                    onClick={clearHistory}
-                  >
-                    Clear History
-                  </button>
-                )}
+              <span>
+                {filteredVideos.length} video
+                {filteredVideos.length !== 1 ? "s" : ""}
+              </span>
             </div>
 
-            {historyError && (
-              <p className="favorite-error">
-                {historyError}
-              </p>
-            )}
-
-            {!currentUser?.id ? (
+            {loading ? (
               <div className="no-results">
-                Please log in to view your watch history.
+                <p>Loading animations...</p>
               </div>
-            ) : watchHistory.length === 0 ? (
+            ) : error ? (
               <div className="no-results">
-                You haven't watched any animations yet.
+                <p>{error}</p>
+              </div>
+            ) : filteredVideos.length === 0 ? (
+              <div className="no-results">
+                <p>
+                  {showFavorites
+                    ? currentUser
+                      ? "You have no matching favorites yet. Add a video using the favorite button."
+                      : "Please log in to view your favorites."
+                    : "No animations match your search."}
+                </p>
               </div>
             ) : (
-              <div className="history-list">
-                {watchHistory.map((video) => (
-                  <article
-                    className="history-item"
-                    key={video.historyId}
+              <>
+                <div className="video-grid">
+                  {paginatedVideos.map((video) => {
+                    const isFavorite = favorites.some(
+                      (favorite) => favorite.id === video.id
+                    )
+
+                    const videoRating = ratings[video.id]
+
+                    return (
+                      <article
+                        className="video-card"
+                        key={video.id}
+                      >
+                        <div className="video-image">
+                          <img
+                            src={
+                              video.image && video.image.trim() !== ""
+                                ? video.image.startsWith("http")
+                                  ? video.image
+                                  : `/images/${video.image}`
+                                : `https://img.youtube.com/vi/${new URL(video.url).searchParams.get("v")}/hqdefault.jpg`
+                            }
+                            alt={`${video.title} thumbnail`}
+                            onError={(event) => {
+                              event.currentTarget.style.display = "none"
+                            }}
+                          />
+                        </div>
+
+                        <div className="video-info">
+                          <button
+                            type="button"
+                            className={`favorite-button ${
+                              isFavorite ? "is-favorite" : ""
+                            }`}
+                            onClick={() => toggleFavorite(video)}
+                            aria-label={
+                              isFavorite
+                                ? "Remove from favorites"
+                                : "Add to favorites"
+                            }
+                          >
+                            {isFavorite
+                              ? "♥ Remove Favorite"
+                              : "♡ Add to Favorites"}
+                          </button>
+
+                          <div className="rating-section">
+                            <p className="rating-average">
+                              Average rating:{" "}
+                              {videoRating?.ratingCount > 0
+                                ? `${videoRating.averageRating} / 5`
+                                : "Not rated yet"}
+
+                              {videoRating?.ratingCount > 0 &&
+                                ` (${videoRating.ratingCount} ratings)`}
+                            </p>
+
+                            <label htmlFor={`rating-${video.id}`}>
+                              Your rating
+                            </label>
+
+                            <select
+                              id={`rating-${video.id}`}
+                              value={videoRating?.userRating ?? ""}
+                              onChange={(event) =>
+                                rateVideo(
+                                  video,
+                                  Number(event.target.value)
+                                )
+                              }
+                            >
+                              <option value="" disabled>
+                                Select a rating
+                              </option>
+                              <option value="1">1 star</option>
+                              <option value="2">2 stars</option>
+                              <option value="3">3 stars</option>
+                              <option value="4">4 stars</option>
+                              <option value="5">5 stars</option>
+                            </select>
+                          </div>
+
+                          <h3>{video.title}</h3>
+                          <p className="creator">{video.creator}</p>
+
+                          <span className="category">
+                            {video.category}
+                          </span>
+
+                          <a
+                            className="watch-button"
+                            href={video.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => recordWatch(video)}
+                          >
+                            Watch on YouTube
+                          </a>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+
+                {/* Pagination controls */}
+                {totalPages > 1 && (
+                  <nav
+                    className="pagination"
+                    aria-label="Video pages"
                   >
-                    <div>
-                      <h3>{video.title}</h3>
-                      <p>{video.creator}</p>
-
-                      <small>
-                        Watched:{" "}
-                        {new Date(
-                          video.watchedAt.endsWith("Z")
-                            ? video.watchedAt
-                            : `${video.watchedAt.replace(" ", "T")}Z`
-                        ).toLocaleString()}
-                      </small>
-                    </div>
-
-                    <a
-                      className="watch-button history-watch-button"
-                      href={video.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={() => recordWatch(video)}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCurrentPage((page) =>
+                          Math.max(1, page - 1)
+                        )
+                      }
+                      disabled={currentPage === 1}
                     >
-                      Watch Again
-                    </a>
-                  </article>
-                ))}
-              </div>
+                      Previous
+                    </button>
+
+                    <span aria-live="polite">
+                      Page {currentPage} of {totalPages}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCurrentPage((page) =>
+                          Math.min(totalPages, page + 1)
+                        )
+                      }
+                      disabled={currentPage === totalPages}
+                    >
+                      Next
+                    </button>
+                  </nav>
+                )}
+              </>
             )}
           </section>
-        )}
-      </main>
 
-      <footer className="footer">
-        <p>Indie Animation Discovery Application</p>
-      </footer>
+          {showHistory && (
+            <section className="history-section">
+              <div className="results-header">
+                <h2>Recently Watched</h2>
+
+                {currentUser?.id &&
+                  watchHistory.length > 0 && (
+                    <button
+                      type="button"
+                      className="clear-history-button"
+                      onClick={clearHistory}
+                    >
+                      Clear History
+                    </button>
+                  )}
+              </div>
+
+              {historyError && (
+                <p className="favorite-error">
+                  {historyError}
+                </p>
+              )}
+
+              {!currentUser?.id ? (
+                <div className="no-results">
+                  Please log in to view your watch history.
+                </div>
+              ) : watchHistory.length === 0 ? (
+                <div className="no-results">
+                  You haven't watched any animations yet.
+                </div>
+              ) : (
+                <div className="history-list">
+                  {watchHistory.map((video) => (
+                    <article
+                      className="history-item"
+                      key={video.historyId}
+                    >
+                      <div>
+                        <h3>{video.title}</h3>
+                        <p>{video.creator}</p>
+
+                        <small>
+                          Watched:{" "}
+                          {new Date(
+                            video.watchedAt.endsWith("Z")
+                              ? video.watchedAt
+                              : `${video.watchedAt.replace(" ", "T")}Z`
+                          ).toLocaleString()}
+                        </small>
+                      </div>
+
+                      <a
+                        className="watch-button history-watch-button"
+                        href={video.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => recordWatch(video)}
+                      >
+                        Watch Again
+                      </a>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+
+        <footer className="footer">
+          <p>Indie Animation Discovery Application</p>
+        </footer>
+      </div>
+
+      {/* Right-side image */}
+      <aside className="side-image right-image">
+        <img
+          src="/Falling(B).jpg"
+          alt="Falling animation artwork - right"
+        />
+      </aside>
     </div>
   )
 }
