@@ -12,6 +12,7 @@ function App() {
   const [videos, setVideos] = useState([])
   const [category, setCategory] = useState("all")
   const [searchText, setSearchText] = useState("")
+  const [sortOrder, setSortOrder] = useState("az")
   const [lastVideoId, setLastVideoId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -74,7 +75,7 @@ function App() {
   // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [category, searchText, showFavorites])
+  }, [category, searchText, showFavorites, sortOrder])
 
   // Load the current user's favorites
   useEffect(() => {
@@ -407,14 +408,29 @@ function App() {
     return matchesCategory && matchesSearch && matchesFavorites
   })
 
+	// Sort filtered videos alphabetically by title
+	const sortedVideos = [...filteredVideos].sort((a, b) => {
+	  const titleA = (a.title || "").trim()
+	  const titleB = (b.title || "").trim()
+
+	  if (sortOrder === "az") {
+		return titleA.localeCompare(titleB, undefined, {
+		  sensitivity: "base",
+		})
+	  }
+
+	  return titleB.localeCompare(titleA, undefined, {
+		sensitivity: "base",
+	  })
+	})
+
   // Pagination: calculate the number of pages and visible videos
   const totalPages = Math.ceil(
-    filteredVideos.length / VIDEOS_PER_PAGE
+    sortedVideos.length / VIDEOS_PER_PAGE
   )
 
   const startIndex = (currentPage - 1) * VIDEOS_PER_PAGE
-
-  const paginatedVideos = filteredVideos.slice(
+  const paginatedVideos = sortedVideos.slice(
     startIndex,
     startIndex + VIDEOS_PER_PAGE
   )
@@ -528,6 +544,20 @@ function App() {
                   }
                 />
               </div>
+				<div className="control-group">
+				  <label htmlFor="sortOrder">
+					Sort by name
+				  </label>
+
+				  <select
+					id="sortOrder"
+					value={sortOrder}
+					onChange={(event) => setSortOrder(event.target.value)}
+				  >
+					<option value="az">Alphabetical (A–Z)</option>
+					<option value="za">Alphabetical (Z–A)</option>
+				  </select>
+				</div>
 
               <div className="control-group">
                 <label htmlFor="category">
