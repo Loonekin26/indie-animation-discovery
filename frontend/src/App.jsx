@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import Register from "./Register"
 import Login from "./Login"
 import MusicPlayer from "./MusicPlayer"
+import AdminDashboard from "./AdminDashboard"
 import "./App.css"
 
 const API_URL = "http://localhost:5000"
@@ -17,6 +18,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [accountPage, setAccountPage] = useState(null)
+  const [isAdmin, setIsAdmin] = useState(false)
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
@@ -30,6 +32,39 @@ function App() {
       return null
     }
   })
+
+  // Check whether the signed-in user has administrator access
+  useEffect(() => {
+    const checkAdminStatus = async () => {
+      const token = localStorage.getItem("token")
+
+      if (!currentUser?.id || !token) {
+        setIsAdmin(false)
+        return
+      }
+
+      try {
+        const response = await fetch(`${API_URL}/api/admin/check`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        })
+
+        if (!response.ok) {
+          setIsAdmin(false)
+          return
+        }
+
+        const data = await response.json()
+        setIsAdmin(Boolean(data.isAdmin))
+      } catch (err) {
+        console.error("Check admin status error:", err)
+        setIsAdmin(false)
+      }
+    }
+
+    checkAdminStatus()
+  }, [currentUser])
 
   // Favorites
   const [favorites, setFavorites] = useState([])
@@ -181,6 +216,7 @@ function App() {
     localStorage.removeItem("token")
 
     setCurrentUser(null)
+    setIsAdmin(false)
     setFavorites([])
     setRatings({})
     setWatchHistory([])
@@ -455,6 +491,25 @@ function App() {
     )
   }
 
+  if (accountPage === "admin") {
+    return (
+      <AdminDashboard
+        token={localStorage.getItem("token")}
+        onBackToWebsite={() => setAccountPage(null)}
+        onVideosUpdated={async () => {
+          try {
+            const response = await fetch(`${API_URL}/api/videos`)
+            if (!response.ok) throw new Error("Failed to refresh videos.")
+            setVideos(await response.json())
+          } catch (err) {
+            console.error("Refresh videos error:", err)
+            setError("Unable to refresh animations.")
+          }
+        }}
+      />
+    )
+  }
+
   return (
     <div className="website-layout">
 
@@ -485,6 +540,16 @@ function App() {
                     <span className="welcome-message">
                       Welcome, {currentUser.username}!
                     </span>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="account-button"
+                        onClick={() => setAccountPage("admin")}
+                      >
+                        Admin Dashboard
+                      </button>
+                    )}
 
                     <button
                       type="button"
