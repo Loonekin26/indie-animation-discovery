@@ -491,7 +491,7 @@ function App() {
     )
   }
 
-  if (accountPage === "admin") {
+  if (accountPage === "admin" && isAdmin) {
     return (
       <AdminDashboard
         token={localStorage.getItem("token")}
