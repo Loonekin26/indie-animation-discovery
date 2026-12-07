@@ -192,6 +192,28 @@ function requireAdmin(req, res, next) {
     );
 }
 
+// Ensure users can only access their own personal data.
+function requireSameUser(req, res, next) {
+    const requestedUserId = Number(
+        req.params.userId ||
+        req.body.userId ||
+        req.query.userId
+    );
+
+    const authenticatedUserId = Number(req.user.id);
+
+    if (
+        !isValidUserId(requestedUserId) ||
+        requestedUserId !== authenticatedUserId
+    ) {
+        return res.status(403).json({
+            error: "You can only access your own personal data."
+        });
+    }
+
+    next();
+}
+
 // --------------------------------------------------
 // HOME
 // --------------------------------------------------
@@ -378,7 +400,7 @@ app.get("/api/users", (req, res) => {
 // --------------------------------------------------
 
 // Get a user's favorite videos.
-app.get("/api/favorites/:userId", (req, res) => {
+app.get("/api/favorites/:userId", authenticateToken, requireSameUser, (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
@@ -409,7 +431,7 @@ app.get("/api/favorites/:userId", (req, res) => {
 });
 
 // Add a video to favorites.
-app.post("/api/favorites", (req, res) => {
+app.post("/api/favorites", authenticateToken, requireSameUser, (req, res) => {
     const { userId, videoId } = req.body;
 
     if (!isValidUserId(userId) || !isValidUserId(videoId)) {
@@ -440,7 +462,7 @@ app.post("/api/favorites", (req, res) => {
 });
 
 // Remove a video from favorites.
-app.delete("/api/favorites/:userId/:videoId", (req, res) => {
+app.delete("/api/favorites/:userId/:videoId", authenticateToken, requireSameUser, (req, res) => {
     const userId = Number(req.params.userId);
     const videoId = Number(req.params.videoId);
 
@@ -474,7 +496,7 @@ app.delete("/api/favorites/:userId/:videoId", (req, res) => {
 // --------------------------------------------------
 
 // Get average rating, number of ratings, and the current user's rating.
-app.get("/api/ratings/:videoId", (req, res) => {
+app.get("/api/ratings/:videoId", authenticateToken, (req, res) => {
     const videoId = Number(req.params.videoId);
     const userId = req.query.userId
         ? Number(req.query.userId)
@@ -513,7 +535,7 @@ app.get("/api/ratings/:videoId", (req, res) => {
 });
 
 // Create or update a user's rating.
-app.post("/api/ratings", (req, res) => {
+app.post("/api/ratings", authenticateToken, requireSameUser, (req, res) => {
     const { userId, videoId, rating } = req.body;
     const numericRating = Number(rating);
 
@@ -562,7 +584,7 @@ app.post("/api/ratings", (req, res) => {
 // --------------------------------------------------
 
 // Get the 50 most recently watched videos.
-app.get("/api/history/:userId", (req, res) => {
+app.get("/api/history/:userId", authenticateToken, requireSameUser, (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
@@ -597,7 +619,7 @@ app.get("/api/history/:userId", (req, res) => {
 });
 
 // Record a watched video.
-app.post("/api/history", (req, res) => {
+app.post("/api/history", authenticateToken, requireSameUser, (req, res) => {
     const { userId, videoId } = req.body;
 
     if (!isValidUserId(userId) || !isValidUserId(videoId)) {
@@ -626,7 +648,7 @@ app.post("/api/history", (req, res) => {
 });
 
 // Clear a user's watch history.
-app.delete("/api/history/:userId", (req, res) => {
+app.delete("/api/history/:userId", authenticateToken, requireSameUser, (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {
@@ -660,7 +682,7 @@ app.delete("/api/history/:userId", (req, res) => {
 
 // Recommend videos using favorite categories, highly rated categories,
 // community ratings, and watch history.
-app.get("/api/recommendations/:userId", (req, res) => {
+app.get("/api/recommendations/:userId", authenticateToken, requireSameUser, (req, res) => {
     const userId = Number(req.params.userId);
 
     if (!isValidUserId(userId)) {

@@ -10,6 +10,11 @@ const API_URL = "http://localhost:5000"
 const VIDEOS_PER_PAGE = 9
 
 function App() {
+  // Add the login token to protected API requests
+  const getAuthHeaders = () => ({
+    Authorization: `Bearer ${localStorage.getItem("token")}`,
+  })
+
   const [videos, setVideos] = useState([])
   const [category, setCategory] = useState("all")
   const [searchText, setSearchText] = useState("")
@@ -123,7 +128,10 @@ function App() {
     const loadFavorites = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/api/favorites/${currentUser.id}`
+          `${API_URL}/api/favorites/${currentUser.id}`,
+          {
+            headers: getAuthHeaders(),
+          }
         )
 
         if (!response.ok) {
@@ -154,7 +162,12 @@ function App() {
               : ""
 
             const response = await fetch(
-              `${API_URL}/api/ratings/${video.id}${query}`
+              `${API_URL}/api/ratings/${video.id}${query}`,
+              {
+                headers: currentUser?.id
+                  ? getAuthHeaders()
+                  : {},
+              }
             )
 
             if (!response.ok) {
@@ -185,7 +198,10 @@ function App() {
     const loadHistory = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/api/history/${currentUser.id}`
+          `${API_URL}/api/history/${currentUser.id}`,
+          {
+            headers: getAuthHeaders(),
+          }
         )
 
         if (!response.ok) {
@@ -236,6 +252,7 @@ function App() {
       const response = await fetch(`${API_URL}/api/history`, {
         method: "POST",
         headers: {
+          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -249,7 +266,10 @@ function App() {
       }
 
       const historyResponse = await fetch(
-        `${API_URL}/api/history/${currentUser.id}`
+        `${API_URL}/api/history/${currentUser.id}`,
+        {
+          headers: getAuthHeaders(),
+        }
       )
 
       if (!historyResponse.ok) {
@@ -317,6 +337,7 @@ function App() {
         {
           method: isFavorite ? "DELETE" : "POST",
           headers: {
+            ...getAuthHeaders(),
             "Content-Type": "application/json",
           },
           ...(isFavorite
@@ -363,6 +384,7 @@ function App() {
       const response = await fetch(`${API_URL}/api/ratings`, {
         method: "POST",
         headers: {
+          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -377,7 +399,10 @@ function App() {
       }
 
       const ratingResponse = await fetch(
-        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`
+        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`,
+        {
+          headers: getAuthHeaders(),
+        }
       )
 
       if (!ratingResponse.ok) {
@@ -403,7 +428,10 @@ function App() {
     try {
       const response = await fetch(
         `${API_URL}/api/history/${currentUser.id}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: getAuthHeaders(),
+        }
       )
 
       if (!response.ok) {
@@ -444,21 +472,21 @@ function App() {
     return matchesCategory && matchesSearch && matchesFavorites
   })
 
-	// Sort filtered videos alphabetically by title
-	const sortedVideos = [...filteredVideos].sort((a, b) => {
-	  const titleA = (a.title || "").trim()
-	  const titleB = (b.title || "").trim()
+  // Sort filtered videos alphabetically by title
+  const sortedVideos = [...filteredVideos].sort((a, b) => {
+    const titleA = (a.title || "").trim()
+    const titleB = (b.title || "").trim()
 
-	  if (sortOrder === "az") {
-		return titleA.localeCompare(titleB, undefined, {
-		  sensitivity: "base",
-		})
-	  }
+    if (sortOrder === "az") {
+      return titleA.localeCompare(titleB, undefined, {
+        sensitivity: "base",
+      })
+    }
 
-	  return titleB.localeCompare(titleA, undefined, {
-		sensitivity: "base",
-	  })
-	})
+    return titleB.localeCompare(titleA, undefined, {
+      sensitivity: "base",
+    })
+  })
 
   // Pagination: calculate the number of pages and visible videos
   const totalPages = Math.ceil(
@@ -491,7 +519,7 @@ function App() {
     )
   }
 
-  if (accountPage === "admin" && isAdmin) {
+  if (accountPage === "admin") {
     return (
       <AdminDashboard
         token={localStorage.getItem("token")}
@@ -499,7 +527,9 @@ function App() {
         onVideosUpdated={async () => {
           try {
             const response = await fetch(`${API_URL}/api/videos`)
-            if (!response.ok) throw new Error("Failed to refresh videos.")
+            if (!response.ok) {
+              throw new Error("Failed to refresh videos.")
+            }
             setVideos(await response.json())
           } catch (err) {
             console.error("Refresh videos error:", err)
@@ -609,20 +639,23 @@ function App() {
                   }
                 />
               </div>
-				<div className="control-group">
-				  <label htmlFor="sortOrder">
-					Sort by name
-				  </label>
 
-				  <select
-					id="sortOrder"
-					value={sortOrder}
-					onChange={(event) => setSortOrder(event.target.value)}
-				  >
-					<option value="az">Alphabetical (A–Z)</option>
-					<option value="za">Alphabetical (Z–A)</option>
-				  </select>
-				</div>
+              <div className="control-group">
+                <label htmlFor="sortOrder">
+                  Sort by name
+                </label>
+
+                <select
+                  id="sortOrder"
+                  value={sortOrder}
+                  onChange={(event) =>
+                    setSortOrder(event.target.value)
+                  }
+                >
+                  <option value="az">Alphabetical (A–Z)</option>
+                  <option value="za">Alphabetical (Z–A)</option>
+                </select>
+              </div>
 
               <div className="control-group">
                 <label htmlFor="category">
