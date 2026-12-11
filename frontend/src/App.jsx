@@ -3,18 +3,12 @@ import { useEffect, useState } from "react"
 import Register from "./Register"
 import Login from "./Login"
 import MusicPlayer from "./MusicPlayer"
-import AdminDashboard from "./AdminDashboard"
 import "./App.css"
 
 const API_URL = "http://localhost:5000"
 const VIDEOS_PER_PAGE = 9
 
 function App() {
-  // Add the login token to protected API requests
-  const getAuthHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem("token")}`,
-  })
-
   const [videos, setVideos] = useState([])
   const [category, setCategory] = useState("all")
   const [searchText, setSearchText] = useState("")
@@ -23,7 +17,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [accountPage, setAccountPage] = useState(null)
-  const [isAdmin, setIsAdmin] = useState(false)
+  const [pauseMusicSignal, setPauseMusicSignal] = useState(0)
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
@@ -38,39 +32,6 @@ function App() {
     }
   })
 
-  // Check whether the signed-in user has administrator access
-  useEffect(() => {
-    const checkAdminStatus = async () => {
-      const token = localStorage.getItem("token")
-
-      if (!currentUser?.id || !token) {
-        setIsAdmin(false)
-        return
-      }
-
-      try {
-        const response = await fetch(`${API_URL}/api/admin/check`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        })
-
-        if (!response.ok) {
-          setIsAdmin(false)
-          return
-        }
-
-        const data = await response.json()
-        setIsAdmin(Boolean(data.isAdmin))
-      } catch (err) {
-        console.error("Check admin status error:", err)
-        setIsAdmin(false)
-      }
-    }
-
-    checkAdminStatus()
-  }, [currentUser])
-
   // Favorites
   const [favorites, setFavorites] = useState([])
   const [showFavorites, setShowFavorites] = useState(false)
@@ -83,6 +44,11 @@ function App() {
   const [showHistory, setShowHistory] = useState(false)
   const [watchHistory, setWatchHistory] = useState([])
   const [historyError, setHistoryError] = useState("")
+
+  // Signal the music player to pause
+  const pauseSiteMusic = () => {
+    setPauseMusicSignal((previousSignal) => previousSignal + 1)
+  }
 
   // Load all videos from the existing backend API
   useEffect(() => {
@@ -128,10 +94,7 @@ function App() {
     const loadFavorites = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/api/favorites/${currentUser.id}`,
-          {
-            headers: getAuthHeaders(),
-          }
+          `${API_URL}/api/favorites/${currentUser.id}`
         )
 
         if (!response.ok) {
@@ -162,12 +125,7 @@ function App() {
               : ""
 
             const response = await fetch(
-              `${API_URL}/api/ratings/${video.id}${query}`,
-              {
-                headers: currentUser?.id
-                  ? getAuthHeaders()
-                  : {},
-              }
+              `${API_URL}/api/ratings/${video.id}${query}`
             )
 
             if (!response.ok) {
@@ -198,10 +156,7 @@ function App() {
     const loadHistory = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/api/history/${currentUser.id}`,
-          {
-            headers: getAuthHeaders(),
-          }
+          `${API_URL}/api/history/${currentUser.id}`
         )
 
         if (!response.ok) {
@@ -232,7 +187,6 @@ function App() {
     localStorage.removeItem("token")
 
     setCurrentUser(null)
-    setIsAdmin(false)
     setFavorites([])
     setRatings({})
     setWatchHistory([])
@@ -252,7 +206,6 @@ function App() {
       const response = await fetch(`${API_URL}/api/history`, {
         method: "POST",
         headers: {
-          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -266,10 +219,7 @@ function App() {
       }
 
       const historyResponse = await fetch(
-        `${API_URL}/api/history/${currentUser.id}`,
-        {
-          headers: getAuthHeaders(),
-        }
+        `${API_URL}/api/history/${currentUser.id}`
       )
 
       if (!historyResponse.ok) {
@@ -310,6 +260,9 @@ function App() {
     setLastVideoId(selectedVideo.id)
     recordWatch(selectedVideo)
 
+    // Pause website music before opening YouTube
+    pauseSiteMusic()
+
     window.open(
       selectedVideo.url,
       "_blank",
@@ -337,7 +290,6 @@ function App() {
         {
           method: isFavorite ? "DELETE" : "POST",
           headers: {
-            ...getAuthHeaders(),
             "Content-Type": "application/json",
           },
           ...(isFavorite
@@ -384,7 +336,6 @@ function App() {
       const response = await fetch(`${API_URL}/api/ratings`, {
         method: "POST",
         headers: {
-          ...getAuthHeaders(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -399,10 +350,7 @@ function App() {
       }
 
       const ratingResponse = await fetch(
-        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`,
-        {
-          headers: getAuthHeaders(),
-        }
+        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`
       )
 
       if (!ratingResponse.ok) {
@@ -428,10 +376,7 @@ function App() {
     try {
       const response = await fetch(
         `${API_URL}/api/history/${currentUser.id}`,
-        {
-          method: "DELETE",
-          headers: getAuthHeaders(),
-        }
+        { method: "DELETE" }
       )
 
       if (!response.ok) {
@@ -519,27 +464,6 @@ function App() {
     )
   }
 
-  if (accountPage === "admin") {
-    return (
-      <AdminDashboard
-        token={localStorage.getItem("token")}
-        onBackToWebsite={() => setAccountPage(null)}
-        onVideosUpdated={async () => {
-          try {
-            const response = await fetch(`${API_URL}/api/videos`)
-            if (!response.ok) {
-              throw new Error("Failed to refresh videos.")
-            }
-            setVideos(await response.json())
-          } catch (err) {
-            console.error("Refresh videos error:", err)
-            setError("Unable to refresh animations.")
-          }
-        }}
-      />
-    )
-  }
-
   return (
     <div className="website-layout">
 
@@ -570,16 +494,6 @@ function App() {
                     <span className="welcome-message">
                       Welcome, {currentUser.username}!
                     </span>
-
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        className="account-button"
-                        onClick={() => setAccountPage("admin")}
-                      >
-                        Admin Dashboard
-                      </button>
-                    )}
 
                     <button
                       type="button"
@@ -613,7 +527,7 @@ function App() {
           </div>
         </header>
 
-        <MusicPlayer />
+        <MusicPlayer pauseSignal={pauseMusicSignal} />
 
         <main className="main-content">
           {favoriteError && (
@@ -648,9 +562,7 @@ function App() {
                 <select
                   id="sortOrder"
                   value={sortOrder}
-                  onChange={(event) =>
-                    setSortOrder(event.target.value)
-                  }
+                  onChange={(event) => setSortOrder(event.target.value)}
                 >
                   <option value="az">Alphabetical (A–Z)</option>
                   <option value="za">Alphabetical (Z–A)</option>
@@ -848,7 +760,10 @@ function App() {
                             href={video.url}
                             target="_blank"
                             rel="noreferrer"
-                            onClick={() => recordWatch(video)}
+                            onClick={() => {
+                              pauseSiteMusic()
+                              recordWatch(video)
+                            }}
                           >
                             Watch on YouTube
                           </a>
@@ -954,7 +869,10 @@ function App() {
                         href={video.url}
                         target="_blank"
                         rel="noreferrer"
-                        onClick={() => recordWatch(video)}
+                        onClick={() => {
+                          pauseSiteMusic()
+                          recordWatch(video)
+                        }}
                       >
                         Watch Again
                       </a>

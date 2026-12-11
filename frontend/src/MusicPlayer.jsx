@@ -1,8 +1,8 @@
-
+//MusicPlayer.jsx
 import { useEffect, useRef, useState } from "react";
 import "./MusicPlayer.css";
 
-function MusicPlayer() {
+function MusicPlayer({ pauseSignal }) {
   const audioRef = useRef(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -10,6 +10,7 @@ function MusicPlayer() {
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState("");
 
+  // Listen for audio events
   useEffect(() => {
     const audio = audioRef.current;
 
@@ -39,6 +40,13 @@ function MusicPlayer() {
       audio.removeEventListener("error", handleError);
     };
   }, []);
+
+  // Pause music whenever App.jsx sends a new signal
+  useEffect(() => {
+    if (pauseSignal > 0) {
+      audioRef.current?.pause();
+    }
+  }, [pauseSignal]);
 
   const playMusic = async () => {
     if (!audioRef.current) return;
