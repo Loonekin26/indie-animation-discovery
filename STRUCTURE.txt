@@ -1,43 +1,46 @@
-INDIE-ANIMATION-DISCOVERY
-|
-|-- backend/
-|   |-- node_modules/
-|   |-- uploads/
-|   |-- .env
-|   |-- package.json
-|   |-- package-lock.json
-|   |-- server.js
-|   `-- videos.db
-|
-|-- frontend/
-|   |-- node_modules/
-|   |-- public/
-|   |   |-- favicon.ico
-|   |   `-- logo.svg
-|   |
-|   |-- src/
-|   |   |-- assets/
-|   |   |-- components/
-|   |   |-- contexts/
-|   |   |-- pages/
-|   |   |-- App.jsx
-|   |   |-- App.css
-|   |   |-- Login.jsx
-|   |   |-- Register.jsx
-|   |   |-- ResetPassword.jsx
-|   |   |-- main.jsx
-|   |   `-- styles.css
-|   |
-|   |-- .env
-|   |-- eslint.config.js
-|   |-- index.html
-|   |-- package.json
-|   |-- package-lock.json
-|   `-- vite.config.js
-|
-|-- .gitignore
->>>>>>> 5ca13b7 (Added Structure text file.)
-`-- README.md
-
-
-
+INDIE-ANIMATION-DISCOVERY/
+│
+├── backend/
+│   ├── node_modules/
+│   ├── uploads/
+│   ├── .env
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── server.js
+│   └── videos.db
+│
+├── frontend/
+│   ├── node_modules/
+│   ├── public/
+│   │   ├── audio/
+│   │   │   └── white-rabbit.mp3
+│   │   ├── Falling(A).jpg
+│   │   ├── Falling(B).jpg
+│   │   ├── favicon.ico
+│   │   └── logo.svg
+│   │
+│   ├── src/
+│   │   ├── assets/
+│   │   ├── components/
+│   │   ├── contexts/
+│   │   ├── pages/
+│   │   ├── App.jsx
+│   │   ├── App.css
+│   │   ├── Login.jsx
+│   │   ├── Register.jsx
+│   │   ├── ResetPassword.jsx
+│   │   ├── MusicPlayer.jsx
+│   │   ├── MusicPlayer.css
+│   │   ├── main.jsx
+│   │   └── styles.css
+│   │
+│   ├── .env
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.js
+│
+├── .gitignore
+├── README.md
+└── STRUCTURE.txt

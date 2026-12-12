@@ -8,6 +8,16 @@ import "./App.css"
 const API_URL = "http://localhost:5000"
 const VIDEOS_PER_PAGE = 9
 
+// Include the logged-in user's JWT with protected API requests.
+const getAuthHeaders = (includeJson = false) => {
+  const token = localStorage.getItem("token")
+
+  return {
+    ...(includeJson ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+}
+
 function App() {
   const [videos, setVideos] = useState([])
   const [category, setCategory] = useState("all")
@@ -94,7 +104,10 @@ function App() {
     const loadFavorites = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/api/favorites/${currentUser.id}`
+          `${API_URL}/api/favorites/${currentUser.id}`,
+          {
+            headers: getAuthHeaders(),
+          }
         )
 
         if (!response.ok) {
@@ -125,7 +138,10 @@ function App() {
               : ""
 
             const response = await fetch(
-              `${API_URL}/api/ratings/${video.id}${query}`
+              `${API_URL}/api/ratings/${video.id}${query}`,
+              {
+                headers: getAuthHeaders(),
+              }
             )
 
             if (!response.ok) {
@@ -156,7 +172,10 @@ function App() {
     const loadHistory = async () => {
       try {
         const response = await fetch(
-          `${API_URL}/api/history/${currentUser.id}`
+          `${API_URL}/api/history/${currentUser.id}`,
+          {
+            headers: getAuthHeaders(),
+          }
         )
 
         if (!response.ok) {
@@ -205,9 +224,7 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/api/history`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({
           userId: currentUser.id,
           videoId: video.id,
@@ -219,7 +236,10 @@ function App() {
       }
 
       const historyResponse = await fetch(
-        `${API_URL}/api/history/${currentUser.id}`
+        `${API_URL}/api/history/${currentUser.id}`,
+        {
+          headers: getAuthHeaders(),
+        }
       )
 
       if (!historyResponse.ok) {
@@ -289,9 +309,7 @@ function App() {
           : `${API_URL}/api/favorites`,
         {
           method: isFavorite ? "DELETE" : "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: getAuthHeaders(true),
           ...(isFavorite
             ? {}
             : {
@@ -335,9 +353,7 @@ function App() {
     try {
       const response = await fetch(`${API_URL}/api/ratings`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({
           userId: currentUser.id,
           videoId: video.id,
@@ -350,7 +366,10 @@ function App() {
       }
 
       const ratingResponse = await fetch(
-        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`
+        `${API_URL}/api/ratings/${video.id}?userId=${currentUser.id}`,
+        {
+          headers: getAuthHeaders(),
+        }
       )
 
       if (!ratingResponse.ok) {
@@ -376,7 +395,10 @@ function App() {
     try {
       const response = await fetch(
         `${API_URL}/api/history/${currentUser.id}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: getAuthHeaders(),
+        }
       )
 
       if (!response.ok) {
