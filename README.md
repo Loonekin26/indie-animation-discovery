@@ -18,7 +18,7 @@ npm -v
 Open Command Prompt and go to the backend folder:
 
 ```
-cd Desktop\indie-animation-app\backend
+cd Desktop\indie-animation-discovery\backend
 ```
 
 Start the backend:
@@ -43,7 +43,7 @@ Open a SECOND Command Prompt window.
 Go to the project folder:
 
 ```
-cd Desktop\indie-animation-app
+cd Desktop\indie-animation-discovery
 ```
 
 If this is the first time running the project:
